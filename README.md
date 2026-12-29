@@ -12,6 +12,7 @@ An Android file manager and Apple firmware archive explorer with a native Liquid
 - Select individual APFS files or folders, copy them to app storage, open them with Android apps, or export them to `Download/IPSW_Explorer`. Folder export preserves the directory tree.
 - Filter file selections by image, video, audio, document or Apple-asset type.
 - Search, sort, multi-select, inspect metadata, and manage files.
+- Check for new ARM64 releases from the app, review release notes, and open the official GitHub APK download link.
 - Use the Backdrop Liquid Glass Compose UI: live backdrop sampling, vibrancy, blur, lens/refraction, highlights and shadows.
 - ARM64 Android build. Minimum Android version: Android 7.0 (API 24).
 
@@ -33,7 +34,7 @@ The APK is debug-signed for direct testing, not signed with a Play Store product
 
 Requirements:
 - JDK 17
-- Android SDK platform 36 and Build Tools 36.0.0
+- Android SDK platform 37.2 and Build Tools 37.0.0
 - Android NDK r27c (`27.2.12479018`)
 - Rust stable with target `aarch64-linux-android`
 - Gradle 9.9.3
@@ -56,7 +57,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 - ABI: `arm64-v8a`
 - Minimum SDK: 24
-- Compile SDK: 36
+- Compile SDK: 37.2
 - Target SDK: 34
 
 On Android 11 and later, the app requests the broad file-management permission used by its file-manager workflow.
