@@ -36,7 +36,9 @@ class ApfsNative private constructor() {
         fun listDmg(file: File, cacheDirectory: File): ApfsIndex? {
             val raw = JSONObject(listDmgNative(file.absolutePath, cacheDirectory.absolutePath))
             raw.optString("error").takeIf { it.isNotBlank() }?.let {
-                if (it.contains("Partisi APFS tidak ditemukan", ignoreCase = true)) return null
+                val isOtherFilesystem = it.contains("Partisi APFS tidak ditemukan", ignoreCase = true) ||
+                    it.contains("bukan APFS", ignoreCase = true)
+                if (isOtherFilesystem) return null
                 error(it)
             }
             val volumesJson = raw.optJSONArray("volumes") ?: error("Daftar volume APFS kosong.")
