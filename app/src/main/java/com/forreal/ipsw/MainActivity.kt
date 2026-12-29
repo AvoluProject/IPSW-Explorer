@@ -141,6 +141,13 @@ class MainActivity : Activity() {
         col.addView(TextView(this).apply { textSize = 12f; setTextColor(p.sub)
             text = if (item.isDir) "Folder" else buildString { append(Formatter.formatFileSize(this@MainActivity, item.size)); if (searching && item.path.contains('/')) append("  •  ").append(item.path.substringBeforeLast('/')) } })
         card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(CheckBox(this).apply {
+            isChecked = item.path in selected
+            isFocusable = false
+            isClickable = false
+            visibility = if (selected.isNotEmpty()) View.VISIBLE else View.GONE
+            buttonTintList = android.content.res.ColorStateList.valueOf(p.blue)
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
         card.addView(icon("more", p.sub) { menu(item) }.apply { isFocusable = false })
         return FrameLayout(this).apply { setPadding(dp(12), dp(3), dp(12), dp(3)); addView(card) }
     }
