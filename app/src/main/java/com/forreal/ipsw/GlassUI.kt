@@ -155,7 +155,7 @@ fun IPSWExplorerGlassScreen(
                             if (selected.isNotEmpty()) {
                                 GlassCheck(chosen, accent, dark) { onToggle(item) }
                             } else {
-                                GlassMiniAction("···", backdrop, main) { onMenu(item) }
+                                GlassMiniAction("···", backdrop, main, onClick = { onMenu(item) })
                             }
                         }
                     }
