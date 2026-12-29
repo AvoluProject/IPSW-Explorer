@@ -2,7 +2,15 @@ package com.forreal.ipsw
 
 import java.io.File
 
-data class Item(val name: String, val path: String, val size: Long, val isDir: Boolean)
+data class Item(
+    val name: String,
+    val path: String,
+    val size: Long,
+    val isDir: Boolean,
+    val volumeIndex: Int? = null
+) {
+    val key: String get() = volumeIndex?.let { "apfs:$it:$path" } ?: path
+}
 
 class SevenZip(nativeDir: String) {
     private val bin = File(nativeDir, "lib7zz.so").absolutePath
