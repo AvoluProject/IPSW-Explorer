@@ -93,7 +93,8 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "package:|sdkVersion:|targetSdkVersion:"
           mkdir -p dist
-          VERSION="$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle | head -n1)"
+          VERSION="$(sed -nE 's/.*versionName[[:space:]]+"([^"]+)".*/\1/p' app/build.gradle | head -n1)"
+          test -n "$VERSION"
           cp "$APK" "dist/IPSW-Explorer-${VERSION}-arm64.apk"
           sha256sum "dist/IPSW-Explorer-${VERSION}-arm64.apk" > dist/SHA256SUMS.txt
           echo "APK_PATH=dist/IPSW-Explorer-${VERSION}-arm64.apk" >> "$GITHUB_ENV"
