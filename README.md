@@ -7,12 +7,13 @@ An Android file manager and firmware archive explorer focused on IPSW files and 
 - Browse device storage and navigate folders.
 - Open and inspect IPSW, ZIP, 7z, RAR, TAR, GZIP, XZ, BZIP2, ISO, CPIO, DMG, IMG, IPA, APK, JAR, DEB and related archive formats supported by the bundled 7-Zip engine.
 - List archive entries, search files, sort, select, extract and manage files.
+- Filter folders and readable archives by image, video, audio, document, or Apple-asset type; review the matching paths, unselect anything you do not need, then export the selected files.
 - Preview supported property lists, SQLite databases, Mach-O headers, fonts, CAF audio and Apple asset catalogs.
 - Inspect file bytes with a paged hexadecimal viewer.
 - Decode supported LZFSE and LZSS payloads.
 - ARM64 Android build. Minimum Android version: Android 7.0 (API 24).
 
-> Format support depends on the actual compression/container variant. Encrypted, damaged, or unsupported payloads may not be readable.
+> Format support depends on the actual compression/container variant. APFS-formatted DMGs are not yet browsable as filesystems in this build; recognizing a DMG container is not the same as reading its APFS volume. Encrypted, damaged, or unsupported payloads may not be readable.
 
 ## Download
 
