@@ -169,7 +169,7 @@ class MainActivity : Activity() {
         val ext = item.name.substringAfterLast('.').lowercase()
         val kind = when { item.isDir -> "folder"; ext in setOf("dmg", "apfs", "hfs", "img") -> "disk"
             ext in openable -> "archive"; else -> "file" }
-        val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = round(if (item.path in selected) (p.blue and 0x00FFFFFF) or 0x44000000 else p.card, 16)
+        val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = round(if (item.key in selected) (p.blue and 0x00FFFFFF) or 0x44000000 else p.card, 16)
             setPadding(dp(14), dp(10), dp(6), dp(10)) }
         card.addView(ImageView(this).apply { setImageResource(res(kind)); setColorFilter(if (item.isDir) p.blue else p.sub) },
             LinearLayout.LayoutParams(dp(32), dp(32)))
@@ -179,7 +179,7 @@ class MainActivity : Activity() {
             text = if (item.isDir) "Folder" else buildString { append(Formatter.formatFileSize(this@MainActivity, item.size)); if (searching && item.path.contains('/')) append("  •  ").append(item.path.substringBeforeLast('/')) } })
         card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(CheckBox(this).apply {
-            isChecked = item.path in selected
+            isChecked = item.key in selected
             isFocusable = false
             isClickable = false
             visibility = if (selected.isNotEmpty()) View.VISIBLE else View.GONE
@@ -189,7 +189,7 @@ class MainActivity : Activity() {
         return FrameLayout(this).apply { setPadding(dp(12), dp(3), dp(12), dp(3)); addView(card) }
     }
 
-    private fun picked() = all.filter { it.path in selected }
+    private fun picked() = all.filter { it.key in selected }
 
     private fun mark() {
         adapter.notifyDataSetChanged()
@@ -197,14 +197,14 @@ class MainActivity : Activity() {
         else if (searching) header.text = "${all.size} hasil" else show()
     }
 
-    private fun toggle(item: Item) { if (!selected.remove(item.path)) selected.add(item.path); mark() }
+    private fun toggle(item: Item) { if (!selected.remove(item.key)) selected.add(item.key); mark() }
 
     private fun selectAll() {
-        if (shown.all { it.path in selected }) selected.clear() else shown.forEach { selected.add(it.path) }
+        if (shown.all { it.key in selected }) selected.clear() else shown.forEach { selected.add(it.key) }
         mark()
     }
 
-    private fun menu(item: Item) = actions(if (item.path in selected) picked() else listOf(item))
+    private fun menu(item: Item) = actions(if (item.key in selected) picked() else listOf(item))
 
     private fun copy(items: List<Item>, move: Boolean) {
         if (items.isEmpty()) return
@@ -229,6 +229,22 @@ class MainActivity : Activity() {
             val to = File(f.parentFile, n)
             if (to.exists() || !f.renameTo(to)) toast("Nama tidak bisa dipakai")
             selected.clear(); show()
+        }
+    }
+
+    private fun moreActions() {
+        if (picked().isNotEmpty()) {
+            actions(picked())
+        } else {
+            sheet(p, "Aksi", listOf(
+                "Cari di semua subfolder" to { deepSearch() },
+                "Pilih file berdasarkan jenis / Pick by type" to { pickType() },
+                "Tandai folder ini / Bookmark" to { bookmark() },
+                "Penanda / Bookmarks" to { bookmarks() },
+                "Info penyimpanan / Storage" to { storage() },
+                "Segarkan / Refresh" to { show() },
+                "Bersihkan cache" to { clearCache() }
+            ))
         }
     }
 
@@ -315,7 +331,7 @@ class MainActivity : Activity() {
                 }) { found ->
                     selected.clear()
                     all = found
-                    found.forEach { selected.add(it.path) }
+                    found.forEach { selected.add(it.key) }
                     searching = true
                     search.setText("")
                     render()
