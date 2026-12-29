@@ -1,0 +1,16 @@
+[package]
+name = "ipsw-dmg-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "ipsw_dmg"
+crate-type = ["cdylib"]
+
+[dependencies]
+apfs = "0.6.0"
+udif = "0.7.1"
+jni = "0.21.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
