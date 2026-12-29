@@ -70,15 +70,19 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          git clone --depth 1 --branch lzfse-1.0 https://github.com/lzfse/lzfse.git /tmp/lzfse
+          git init /tmp/lzfse
+          git -C /tmp/lzfse remote add origin https://github.com/lzfse/lzfse.git
+          git -C /tmp/lzfse fetch --depth 1 origin 88e2d2788b4021d0b2eb9fe2d97352ae9190f128
+          git -C /tmp/lzfse checkout --detach FETCH_HEAD
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
           TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           mkdir -p app/src/main/jniLibs/arm64-v8a
           "$TC/aarch64-linux-android24-clang" -O2 -D_FILE_OFFSET_BITS=64 \
-            /tmp/lzfse/src/*.c -o app/src/main/jniLibs/arm64-v8a/liblzfse.so
+            /tmp/lzfse/src/*.c -o app/src/main/jniLibs/arm64-v8a/liblzfse.so \
+            2>&1 | tee "$GITHUB_WORKSPACE/lzfse-build.log"
           chmod 0755 app/src/main/jniLibs/arm64-v8a/liblzfse.so
           "$TC/llvm-readelf" -h app/src/main/jniLibs/arm64-v8a/liblzfse.so | grep -q 'AArch64'
-          app/src/main/jniLibs/arm64-v8a/liblzfse.so -h >/dev/null 2>&1 || test "$?" -eq 0
+          app/src/main/jniLibs/arm64-v8a/liblzfse.so -h >/dev/null 2>&1
 
       - name: Build and run Android checks
         shell: bash
@@ -133,5 +137,6 @@ jobs:
           path: |
             build.log
             7zip-build.log
+            lzfse-build.log
           if-no-files-found: ignore
           retention-days: 14
