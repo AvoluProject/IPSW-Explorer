@@ -33,9 +33,12 @@ class ApfsNative private constructor() {
             destination: String
         ): String
 
-        fun listDmg(file: File, cacheDirectory: File): ApfsIndex {
+        fun listDmg(file: File, cacheDirectory: File): ApfsIndex? {
             val raw = JSONObject(listDmgNative(file.absolutePath, cacheDirectory.absolutePath))
-            raw.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+            raw.optString("error").takeIf { it.isNotBlank() }?.let {
+                if (it.contains("Partisi APFS tidak ditemukan", ignoreCase = true)) return null
+                error(it)
+            }
             val volumesJson = raw.optJSONArray("volumes") ?: error("Daftar volume APFS kosong.")
             val volumes = buildList {
                 for (i in 0 until volumesJson.length()) {
