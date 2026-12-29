@@ -1,35 +1,44 @@
 # IPSW Explorer
 
-An Android file manager and firmware archive explorer focused on IPSW files and the formats commonly found inside Apple firmware packages.
+An Android file manager and Apple firmware archive explorer with a native Liquid Glass interface and read-only APFS browsing.
 
 ## Features
 
 - Browse device storage and navigate folders.
-- Open and inspect IPSW, ZIP, 7z, RAR, TAR, GZIP, XZ, BZIP2, ISO, CPIO, DMG, IMG, IPA, APK, JAR, DEB and related archive formats supported by the bundled 7-Zip engine.
-- List archive entries, search files, sort, select, extract and manage files.
-- Filter folders and readable archives by image, video, audio, document, or Apple-asset type; review the matching paths, unselect anything you do not need, then export the selected files.
-- Preview supported property lists, SQLite databases, Mach-O headers, fonts, CAF audio and Apple asset catalogs.
-- Inspect file bytes with a paged hexadecimal viewer.
-- Decode supported LZFSE and LZSS payloads.
+- Open IPSW, ZIP, 7z, RAR, TAR, GZIP, XZ, BZIP2, ISO, CPIO, IMG, IPA, APK, JAR, DEB and other formats supported by bundled 7-Zip.
+- Browse APFS volumes inside supported UDIF DMG images using a native Rust reader. The reader enumerates volumes, walks directories, reads ordinary and sealed-volume files, and streams selected files to storage.
+- Browse every unencrypted APFS volume discovered in a supported DMG, including multiple volumes in one container.
+- Preview supported images, audio/video, PDF, property lists, SQLite databases, fonts, Mach-O headers and text/hex data after extracting them from the source image.
+- Select individual APFS files or folders, copy them to app storage, open them with Android apps, or export them to `Download/IPSW_Explorer`. Folder export preserves the directory tree.
+- Filter file selections by image, video, audio, document or Apple-asset type.
+- Search, sort, multi-select, inspect metadata, and manage files.
+- Use the Backdrop Liquid Glass Compose UI: live backdrop sampling, vibrancy, blur, lens/refraction, highlights and shadows.
 - ARM64 Android build. Minimum Android version: Android 7.0 (API 24).
 
-> Format support depends on the actual compression/container variant. APFS-formatted DMGs are not yet browsable as filesystems in this build; recognizing a DMG container is not the same as reading its APFS volume. Encrypted, damaged, or unsupported payloads may not be readable.
+## APFS limits
+
+- APFS support currently targets UDIF `.dmg` files containing an `Apple_APFS` partition. An APFS partition is decoded to an app-managed temporary cache before browsing; the cache can require free space comparable to the uncompressed partition size.
+- **Encrypted APFS volumes cannot be decrypted** and are shown as locked/skipped. The reader does not bypass encryption or request device keys.
+- The index is capped at 250,000 entries per scan to bound metadata use. APFS names that cannot be represented as valid UTF-8 are skipped by this initial path-based browser.
+- Unsupported or damaged DMG block types, unsupported APFS structures, and unsupported file codecs can still fail. The APFS reader is read-only: it does not modify the DMG or IPSW source.
+- Preview capability depends on the file type and Android's decoder support. Unsupported previews can still be exported as their original file bytes.
 
 ## Download
 
 Open [GitHub Releases](https://github.com/AvoluProject/IPSW-Explorer/releases/latest) and download the APK asset. The release also includes `SHA256SUMS.txt`.
 
-The APK is currently distributed as a debug-signed build for direct testing. It is not a Play Store production signing key.
+The APK is debug-signed for direct testing, not signed with a Play Store production key.
 
 ## Build from source
 
 Requirements:
 - JDK 17
-- Android SDK
+- Android SDK platform 36 and Build Tools 36.0.0
 - Android NDK r27c (`27.2.12479018`)
-- Gradle 8.7
+- Rust stable with target `aarch64-linux-android`
+- Gradle 9.9.3
 
-The GitHub Actions workflow builds the ARM64 7-Zip and LZFSE command-line engines, compiles the Android app, checks the APK archive/signature/manifest, uploads an Actions artifact, and publishes the APK plus SHA-256 checksum to Releases after a successful push to `main`.
+The GitHub Actions workflow builds the Rust APFS/UDIF JNI library, 7-Zip and LZFSE for ARM64, compiles the Compose application, checks the APK archive/signature/manifest, uploads an Actions artifact, and publishes the APK plus SHA-256 checksum to Releases after a successful push to `main`.
 
 Run locally:
 
@@ -47,19 +56,22 @@ app/build/outputs/apk/debug/app-debug.apk
 
 - ABI: `arm64-v8a`
 - Minimum SDK: 24
+- Compile SDK: 36
 - Target SDK: 34
 
-This project uses Android's storage integration as implemented in the app. Access to shared storage may require granting the relevant Android system permission.
+On Android 11 and later, the app requests the broad file-management permission used by its file-manager workflow.
 
 ## Third-party components
 
-- [7-Zip](https://github.com/ip7z/7zip), used for archive listing and extraction.
-- [LZFSE](https://github.com/lzfse/lzfse), used for supported Apple firmware payload decompression.
-- [dd-plist](https://github.com/3breadt/dd-plist), used for property-list parsing.
-- AndroidX Core.
+- [Backdrop / AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Liquid Glass backdrop effects for Compose (Apache-2.0; license included in `licenses/`).
+- [DPP](https://github.com/Dil4rd/dpp) APFS and UDIF reader crates (MIT; license included in `licenses/`).
+- [7-Zip](https://github.com/ip7z/7zip), archive listing and extraction.
+- [LZFSE](https://github.com/lzfse/lzfse), supported Apple firmware payload decompression.
+- [dd-plist](https://github.com/3breadt/dd-plist), property-list parsing.
+- AndroidX and JetBrains Compose libraries.
 
-See upstream repositories for their respective licenses and notices. The app does not include Apple firmware files; users must provide files they are entitled to access.
+The app does not bundle Apple firmware. Users must provide images and firmware files they are entitled to access.
 
 ## Build verification
 
-A successful workflow confirms compilation and APK structural/signature checks. It does not replace runtime testing on physical Android devices or guarantee every firmware archive variant is supported.
+A successful workflow proves compilation and APK structural/signature checks. It does not replace runtime testing against real APFS DMGs or testing on physical Android devices. In particular, the current release should not be described as supporting encrypted APFS volumes.
