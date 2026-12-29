@@ -14,7 +14,7 @@ data class AppUpdate(
     val changelog: String
 ) {
     val available: Boolean
-        get() = compareVersions(latestVersion, currentVersion) > 0
+        get() = UpdateChecker.compareVersions(latestVersion, currentVersion) > 0
 }
 
 object UpdateChecker {
@@ -76,7 +76,7 @@ object UpdateChecker {
         }
     }
 
-    private fun compareVersions(left: String, right: String): Int {
+    fun compareVersions(left: String, right: String): Int {
         val a = left.trim().split(Regex("[.+_-]"))
         val b = right.trim().split(Regex("[.+_-]"))
         for (i in 0 until maxOf(a.size, b.size)) {
