@@ -78,7 +78,7 @@ class ApfsNative private constructor() {
             val warnings = buildList {
                 if (warningsJson != null) for (i in 0 until warningsJson.length()) add(warningsJson.optString(i))
             }
-            ApfsIndex(volumes, entries, warnings)
+            return ApfsIndex(volumes, entries, warnings)
         }
 
         fun extractFile(
