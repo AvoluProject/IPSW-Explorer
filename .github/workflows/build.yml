@@ -59,9 +59,10 @@ jobs:
           set -Eeuo pipefail
           cargo install cargo-ndk --locked
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cd native
-          cargo ndk -t arm64-v8a -p 24 -o ../app/src/main/jniLibs build \
+          cargo ndk -t arm64-v8a -P 24 -o ../app/src/main/jniLibs build \
             --release 2>&1 | tee ../native-build.log
           test -s ../app/src/main/jniLibs/arm64-v8a/libipsw_dmg.so
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
