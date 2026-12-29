@@ -1,14 +1,49 @@
-plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.plugin.compose'
+}
+
 android {
   namespace 'com.forreal.ipsw'
-  compileSdk 34
+  compileSdk 37
+  buildToolsVersion '37.0.0'
+
   defaultConfig {
     applicationId 'com.forreal.ipsw'
-    minSdk 24; targetSdk 34; versionCode 9; versionName "7.2"
+    minSdk 24
+    targetSdk 34
+    versionCode 10
+    versionName "7.3"
     ndk { abiFilters 'arm64-v8a' }
   }
-  packaging { jniLibs { useLegacyPackaging true } }
-  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-  kotlinOptions { jvmTarget = '17' }
+
+  buildFeatures {
+    compose true
+  }
+
+  packaging {
+    jniLibs { useLegacyPackaging true }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
 }
-dependencies { implementation 'com.googlecode.plist:dd-plist:1.28'; implementation 'androidx.core:core:1.13.1' }
+
+kotlin {
+  compilerOptions {
+    jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+  }
+}
+
+dependencies {
+  implementation 'com.googlecode.plist:dd-plist:1.28'
+  implementation 'androidx.core:core:1.13.1'
+
+  implementation 'org.jetbrains.compose.runtime:runtime:1.13.0'
+  implementation 'org.jetbrains.compose.ui:ui:1.13.0'
+  implementation 'org.jetbrains.compose.foundation:foundation:1.13.0'
+  implementation 'io.github.kyant0:backdrop:2.0.2'
+  implementation 'io.github.kyant0:shapes:1.2.1'
+}
