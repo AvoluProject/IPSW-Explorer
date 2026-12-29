@@ -14,14 +14,16 @@ import com.dd.plist.PropertyListParser
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import java.io.File
 import kotlin.concurrent.thread
 
 /** archive == null: phone storage, dir is absolute. Otherwise dir is a path inside the archive. */
 data class Loc(val archive: File?, val dir: String, val volumeIndex: Int? = null)
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private val root = Environment.getExternalStorageDirectory()
     private val stack = ArrayList<Loc>()
     private val cache = HashMap<String, List<Item>>()
@@ -98,6 +100,7 @@ class MainActivity : Activity() {
         }
 
         val compose = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 IPSWExplorerGlassScreen(
                     title = uiTitle,
