@@ -249,7 +249,7 @@ private fun GlassHeader(
                     modifier=Modifier.fillMaxWidth()
                 )
             }
-            if (query.isNotEmpty()) BasicText("×", Modifier.combinedClickable(onClick={onQuery("")}, onLongClick={ { onQuery("") } }),
+            if (query.isNotEmpty()) BasicText("×", Modifier.combinedClickable(onClick={onQuery("")}, onLongClick={ onQuery("") }),
                 style=TextStyle(color=sub, fontSize=18.sp))
         }
     }
@@ -282,7 +282,7 @@ private fun GlassDock(
 }
 
 @Composable
-private fun DockAction(icon: String, label: String, backdrop: LayerBackdrop, color: Color, sub: Color, onClick: () -> Unit) {
+private fun RowScope.DockAction(icon: String, label: String, backdrop: LayerBackdrop, color: Color, sub: Color, onClick: () -> Unit) {
     Column(
         Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick=onClick, onLongClick=onClick)
             .padding(vertical=7.dp),
