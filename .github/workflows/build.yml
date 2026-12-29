@@ -50,6 +50,8 @@ jobs:
           # Android API 24 exposes clock_gettime, but timespec_get is API 29+.
           # Force the portable clock_gettime branch in 7-Zip's TimeUtils.
           sed -i 's/#if defined(TIME_UTC)$/#if defined(TIME_UTC) \&\& __ANDROID_API__ >= 29/' /tmp/7zip/CPP/Windows/TimeUtils.cpp
+          # Android provides pthread APIs through libc; NDK has no separate libpthread.
+          sed -i 's/-lpthread//g' /tmp/7zip/CPP/7zip/7zip_gcc.mak
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
           TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           cd /tmp/7zip/CPP/7zip/Bundles/Alone2
