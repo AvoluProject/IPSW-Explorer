@@ -545,30 +545,59 @@ class MainActivity : Activity() {
         searching = false
         val loc = stack.last()
         val a = loc.archive
-        header.text = if (loc.dir == root.path) "IPSW Explorer" else loc.dir.substringAfterLast('/').ifEmpty { a?.name ?: "/" }
-        path.text = if (a == null) loc.dir else "${a.name}/${loc.dir}"
-        all = if (a == null) {
-            File(loc.dir).listFiles().orEmpty().map { Item(it.name, it.path, it.length(), it.isDirectory) }
+        val native = a?.let { apfsIndexes[it.path] }
+        if (a == null) {
+            header.text = if (loc.dir == root.path) "IPSW Explorer" else loc.dir.substringAfterLast('/').ifEmpty { "/" }
+            path.text = loc.dir
+            all = File(loc.dir).listFiles().orEmpty().map {
+                Item(it.name, it.path, if (it.isFile) it.length() else 0L, it.isDirectory)
+            }
+        } else if (native != null) {
+            if (loc.volumeIndex == null) {
+                header.text = "${a.name} · APFS"
+                path.text = "Pilih volume / Select a volume"
+                all = native.volumes.map { volume ->
+                    val suffix = when {
+                        volume.encrypted -> "  🔒"
+                        volume.error != null -> "  ⚠"
+                        else -> ""
+                    }
+                    Item(volume.name + suffix, "/", 0L, true, volume.index)
+                }
+            } else {
+                val volume = native.volumes.firstOrNull { it.index == loc.volumeIndex }
+                header.text = volume?.name ?: "APFS Volume"
+                path.text = "${a.name} / ${volume?.name ?: "Volume"}${if (loc.dir == "/") "" else loc.dir}"
+                val current = loc.dir.ifBlank { "/" }
+                all = native.entries.filter { entry ->
+                    entry.volumeIndex == loc.volumeIndex &&
+                        entry.path.substringBeforeLast('/', "").ifEmpty { "/" } == current
+                }
+            }
         } else {
+            header.text = if (loc.dir.isEmpty()) a.name else loc.dir.substringAfterLast('/').ifEmpty { a.name }
+            path.text = "${a.name}/${loc.dir}"
             // Direct children, including folders that only exist implicitly in paths.
             val prefix = if (loc.dir.isEmpty()) "" else loc.dir + "/"
             val kids = LinkedHashMap<String, Item>()
-            cache[a.path].orEmpty().forEach {
-                if (it.path.startsWith(prefix)) {
-                    val rest = it.path.substring(prefix.length)
+            cache[a.path].orEmpty().forEach { item ->
+                if (item.path.startsWith(prefix)) {
+                    val rest = item.path.substring(prefix.length)
                     val name = rest.substringBefore('/')
-                    if ('/' !in rest) kids[name] = it
-                    else kids.getOrPut(name) { Item(name, prefix + name, 0, true) }
+                    if ('/' !in rest) kids[name] = item
+                    else kids.getOrPut(name) { Item(name, prefix + name, 0L, true) }
                 }
             }
-            kids.values.toList()
-        }.let { items ->
-            val key = Comparator<Item> { x, y -> when (sortBy) {
-                1 -> x.size.compareTo(y.size)
-                2 -> x.name.substringAfterLast('.').compareTo(y.name.substringAfterLast('.'), true)
-                else -> x.name.compareTo(y.name, true) } }
-            items.sortedWith(compareBy<Item> { !it.isDir }.then(if (reverse) key.reversed() else key))
+            all = kids.values.toList()
         }
+        val key = Comparator<Item> { x, y -> when (sortBy) {
+            1 -> x.size.compareTo(y.size)
+            2 -> x.name.substringAfterLast('.').compareTo(y.name.substringAfterLast('.'), true)
+            else -> x.name.compareTo(y.name, true)
+        } }
+        all = all.sortedWith(compareBy<Item> { !it.isDir }.then(if (reverse) key.reversed() else key))
+        uiTitle = header.text.toString()
+        uiPath = path.text.toString()
         render()
     }
 
