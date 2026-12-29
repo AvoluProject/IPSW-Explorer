@@ -192,9 +192,15 @@ class MainActivity : Activity() {
     private fun picked() = all.filter { it.key in selected }
 
     private fun mark() {
+        uiSelected = selected.toSet()
         adapter.notifyDataSetChanged()
-        if (selected.isNotEmpty()) header.text = "${selected.size} dipilih"
-        else if (searching) header.text = "${all.size} hasil" else show()
+        if (selected.isNotEmpty()) {
+            header.text = "${selected.size} dipilih"
+            uiTitle = header.text.toString()
+        } else if (searching) {
+            header.text = "${all.size} hasil"
+            uiTitle = header.text.toString()
+        } else show()
     }
 
     private fun toggle(item: Item) { if (!selected.remove(item.key)) selected.add(item.key); mark() }
@@ -508,20 +514,32 @@ class MainActivity : Activity() {
     }
 
     private fun <T> task(job: () -> T, done: (T) -> Unit) {
-        busy = true; progress.visibility = View.VISIBLE
+        busy = true
+        uiBusy = true
+        uiProgress = "Menyiapkan engine…"
+        progress.visibility = View.VISIBLE
         status.text = "Memproses…  •  ketuk untuk batalkan"; status.visibility = View.VISIBLE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         thread {
             val result = runCatching(job)
             runOnUiThread {
-                busy = false; progress.visibility = View.GONE; status.visibility = View.GONE
+                busy = false
+                uiBusy = false
+                uiProgress = null
+                progress.visibility = View.GONE; status.visibility = View.GONE
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 result.onSuccess(done).onFailure { dialog("Gagal / Failed", it.message ?: it.toString()) }
             }
         }
     }
 
-    private fun go(loc: Loc) { selected.clear(); stack.add(loc); search.setText(""); show() }
+    private fun go(loc: Loc) {
+        selected.clear()
+        uiSelected = emptySet()
+        stack.add(loc)
+        search.setText("")
+        show()
+    }
 
     private fun show() {
         searching = false
@@ -557,6 +575,9 @@ class MainActivity : Activity() {
     private fun render() {
         val q = search.text.toString()
         shown = all.filter { it.name.contains(q, true) }
+        uiQuery = q
+        uiItems = shown
+        uiSelected = selected.toSet()
         adapter.notifyDataSetChanged()
     }
 
