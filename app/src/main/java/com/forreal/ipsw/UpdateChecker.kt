@@ -35,7 +35,7 @@ object UpdateChecker {
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
 
-        try {
+        return try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
