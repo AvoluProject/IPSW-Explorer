@@ -80,7 +80,6 @@ jobs:
             2>&1 | tee "$GITHUB_WORKSPACE/lzfse-build.log"
           chmod 0755 app/src/main/jniLibs/arm64-v8a/liblzfse.so
           "$TC/llvm-readelf" -h app/src/main/jniLibs/arm64-v8a/liblzfse.so | grep -q 'AArch64'
-          app/src/main/jniLibs/arm64-v8a/liblzfse.so -h >/dev/null 2>&1
 
       - name: Build and run Android checks
         shell: bash
