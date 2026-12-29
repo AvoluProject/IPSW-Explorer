@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             Triple("paste", "Tempel", { paste() }),
             Triple("sort", "Urutkan", { sorting() }),
             Triple("select", "Pilih semua", { selectAll() }),
-            Triple("more", "Aksi", { if (picked().isEmpty()) sheet(p, "Aksi", listOf("Cari di semua subfolder" to { deepSearch() }, "Tandai folder ini / Bookmark" to { bookmark() }, "Penanda / Bookmarks" to { bookmarks() }, "Info penyimpanan / Storage" to { storage() }, "Segarkan / Refresh" to { show() }, "Bersihkan cache" to { clearCache() })) else actions(picked()) })
+            Triple("more", "Aksi", { if (picked().isEmpty()) sheet(p, "Aksi", listOf("Cari di semua subfolder" to { deepSearch() }, "Pilih file berdasarkan jenis / Pick by type" to { pickType() }, "Tandai folder ini / Bookmark" to { bookmark() }, "Penanda / Bookmarks" to { bookmarks() }, "Info penyimpanan / Storage" to { storage() }, "Segarkan / Refresh" to { show() }, "Bersihkan cache" to { clearCache() })) else actions(picked()) })
         ).forEach { (ic, label, run) ->
             val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(0, dp(8), 0, dp(10)); setOnClickListener { if (!busy) run() } }
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
         col.addView(TextView(this).apply { text = item.name; textSize = 15f; setTextColor(p.text) })
         col.addView(TextView(this).apply { textSize = 12f; setTextColor(p.sub)
-            text = if (item.isDir) "Folder" else Formatter.formatFileSize(this@MainActivity, item.size) })
+            text = if (item.isDir) "Folder" else buildString { append(Formatter.formatFileSize(this@MainActivity, item.size)); if (searching && item.path.contains('/')) append("  •  ").append(item.path.substringBeforeLast('/')) } })
         card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(icon("more", p.sub) { menu(item) }.apply { isFocusable = false })
         return FrameLayout(this).apply { setPadding(dp(12), dp(3), dp(12), dp(3)); addView(card) }
@@ -194,7 +194,7 @@ class MainActivity : Activity() {
         val acts = mutableListOf<Pair<String, () -> Unit>>()
         if (one != null) acts.add("Buka / Open" to { selected.clear(); tap(one) })
         acts.add("Salin / Copy" to { copy(items, false) })
-        if (a != null) acts.add("Ekspor / Export" to {
+        if (a != null) acts.add("Ekspor ${items.size} pilihan / Export selected" to {
             val dest = File(root, "Download/IPSW_Explorer")
             task({ dest.mkdirs(); items.forEach { transfer(a, it, dest, false) } }) { selected.clear(); mark(); toast("Tersimpan di ${dest.path}") }
         }) else {
@@ -242,6 +242,43 @@ class MainActivity : Activity() {
             selected.clear(); search.setText(""); all = found; searching = true; render()
             header.text = "${found.size} hasil"
         }
+    }
+
+    private fun pickType() {
+        val types = listOf(
+            "Foto & gambar / Images" to setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff", "ico", "icns"),
+            "Video" to setOf("mp4", "m4v", "mov", "3gp", "webm", "mkv"),
+            "Audio" to setOf("mp3", "m4a", "m4r", "aac", "wav", "ogg", "flac", "amr", "caf"),
+            "Dokumen / Documents" to setOf("pdf", "txt", "rtf", "plist", "json", "xml", "csv", "log", "md"),
+            "Aset Apple / Apple assets" to setOf("car", "strings", "nib", "storyboardc", "metallib", "dyld_shared_cache")
+        )
+        AlertDialog.Builder(this).setTitle("Pilih jenis file / Pick file type")
+            .setItems(types.map { it.first }.toTypedArray()) { _, which ->
+                val loc = stack.last()
+                val extensions = types[which].second
+                task({
+                    if (loc.archive == null) {
+                        File(loc.dir).walkTopDown().filter {
+                            it.isFile && it.extension.lowercase() in extensions
+                        }.take(20000).map {
+                            Item(it.name, it.absolutePath, it.length(), false)
+                        }.toList()
+                    } else {
+                        cache[loc.archive.path].orEmpty().filter {
+                            !it.isDir && it.name.substringAfterLast('.', "").lowercase() in extensions
+                        }.take(20000)
+                    }
+                }) { found ->
+                    selected.clear()
+                    all = found
+                    found.forEach { selected.add(it.path) }
+                    searching = true
+                    search.setText("")
+                    render()
+                    header.text = "${found.size} ${types[which].first} dipilih"
+                    if (found.isEmpty()) toast("Tidak ada file jenis ini")
+                }
+            }.setNegativeButton("Batal", null).show()
     }
 
     private fun marks() = getPreferences(0).getStringSet("marks", emptySet()).orEmpty()
