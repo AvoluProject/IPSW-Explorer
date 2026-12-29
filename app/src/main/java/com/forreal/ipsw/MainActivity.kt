@@ -656,12 +656,28 @@ class MainActivity : Activity() {
     }
 
     private fun tap(item: Item) {
-        val loc = stack.last()
         val isArchive = item.name.substringAfterLast('.').lowercase() in openable
-        val a = loc.archive
-        if (item.isDir) go(Loc(a, item.path))
-        else if (a == null) {
+        val a = stack.last().archive
+        if (item.isDir) {
+            if (item.volumeIndex != null && a != null) {
+                val volume = apfsIndexes[a.path]?.volumes?.firstOrNull { it.index == item.volumeIndex }
+                when {
+                    volume?.encrypted == true -> toast("Volume terenkripsi; kontennya belum dapat dibaca.")
+                    volume?.error != null -> toast(volume.error)
+                    else -> go(Loc(a, item.path, item.volumeIndex))
+                }
+            } else {
+                go(Loc(a, item.path))
+            }
+        } else if (a == null) {
             if (isArchive) open(File(item.path)) else if (!preview(File(item.path))) view(File(item.path))
+        } else if (item.volumeIndex != null) {
+            val dest = File(work, "apfs-open").apply { mkdirs() }
+            val out = File(dest, Integer.toHexString(item.key.hashCode()) + "_" + item.name)
+            task({
+                ApfsNative.extractFile(a, apfsCacheDir, item, out)
+                out
+            }) { if (isArchive) open(it) else if (!preview(it)) view(it) }
         } else {
             val dest = File(work, Integer.toHexString("${a.path}|${item.path}".hashCode()))
             val out = File(dest, item.name)
@@ -672,7 +688,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun open(file: File) = task({ zip.list(file) }) { cache[file.path] = it; go(Loc(file, "")) }
+    private data class ArchiveListing(val entries: List<Item>, val apfs: ApfsIndex? = null)
+
+    private fun open(file: File) = task({
+        if (file.extension.equals("dmg", ignoreCase = true)) {
+            val native = runCatching { ApfsNative.listDmg(file, apfsCacheDir) }.getOrNull()
+            if (native != null) ArchiveListing(native.entries, native) else ArchiveListing(zip.list(file))
+        } else {
+            ArchiveListing(zip.list(file))
+        }
+    }) { listing ->
+        cache[file.path] = listing.entries
+        if (listing.apfs != null) {
+            apfsIndexes[file.path] = listing.apfs
+            val encrypted = listing.apfs.volumes.count { it.encrypted }
+            if (encrypted > 0) toast("$encrypted volume APFS terenkripsi dan dilewati.")
+            listing.apfs.warnings.firstOrNull()?.let { toast(it) }
+        } else {
+            apfsIndexes.remove(file.path)
+        }
+        go(Loc(file, ""))
+    }
 
     private fun export(a: File, item: Item) {
         val dest = File(root, "Download/IPSW_Explorer")
