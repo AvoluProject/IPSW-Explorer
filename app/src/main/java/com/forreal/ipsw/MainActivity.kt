@@ -692,7 +692,7 @@ class MainActivity : Activity() {
 
     private fun open(file: File) = task({
         if (file.extension.equals("dmg", ignoreCase = true)) {
-            val native = runCatching { ApfsNative.listDmg(file, apfsCacheDir) }.getOrNull()
+            val native = ApfsNative.listDmg(file, apfsCacheDir)
             if (native != null) ArchiveListing(native.entries, native) else ArchiveListing(zip.list(file))
         } else {
             ArchiveListing(zip.list(file))
