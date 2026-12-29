@@ -591,7 +591,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); if (!busy && stack.lastOrNull()?.archive == null && stack.isNotEmpty()) show() }
-    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) = show()
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        show()
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
