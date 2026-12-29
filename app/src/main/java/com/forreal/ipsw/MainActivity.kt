@@ -292,8 +292,13 @@ class MainActivity : Activity() {
     private fun withFile(item: Item, use: (File) -> Unit) {
         selected.clear(); mark()
         val a = stack.last().archive ?: return use(File(item.path))
-        val dest = File(work, Integer.toHexString("${a.path}|${item.path}".hashCode()))
-        task({ File(dest, item.name).also { zip.extract(a, item.path, dest, false) } }) { use(it) }
+        val dest = File(work, Integer.toHexString("${a.path}|${item.key}".hashCode()))
+        task({
+            File(dest, item.name).also { out ->
+                if (item.volumeIndex != null) ApfsNative.extractFile(a, apfsCacheDir, item, out)
+                else zip.extract(a, item.path, dest, false)
+            }
+        }) { use(it) }
     }
 
     private fun deepSearch() = ask("Cari di semua subfolder", "") { q ->
@@ -302,8 +307,11 @@ class MainActivity : Activity() {
         task({
             if (a == null) File(loc.dir).walk().drop(1).filter { it.name.contains(q, true) }.take(500)
                 .map { Item(it.name, it.path, it.length(), it.isDirectory) }.toList()
-            else cache[a.path].orEmpty().filter { it.name.contains(q, true) &&
-                (loc.dir.isEmpty() || it.path.startsWith(loc.dir + "/")) }.take(500)
+            else cache[a.path].orEmpty().filter { item ->
+                item.name.contains(q, true) &&
+                    (loc.volumeIndex == null || item.volumeIndex == loc.volumeIndex) &&
+                    (loc.dir.isEmpty() || loc.dir == "/" || item.path.startsWith(loc.dir.trimEnd('/') + "/"))
+            }.take(500)
         }) { found ->
             selected.clear(); search.setText(""); all = found; searching = true; render()
             header.text = "${found.size} hasil"
@@ -331,7 +339,9 @@ class MainActivity : Activity() {
                         }.toList()
                     } else {
                         cache[loc.archive.path].orEmpty().filter {
-                            !it.isDir && it.name.substringAfterLast('.', "").lowercase() in extensions
+                            !it.isDir &&
+                                (loc.volumeIndex == null || it.volumeIndex == loc.volumeIndex) &&
+                                it.name.substringAfterLast('.', "").lowercase() in extensions
                         }.take(20000)
                     }
                 }) { found ->
@@ -476,6 +486,10 @@ class MainActivity : Activity() {
     }
 
     private fun transfer(a: File?, item: Item, dir: File, move: Boolean) {
+        if (a != null && item.volumeIndex != null) {
+            extractApfsItem(a, item, dir)
+            return
+        }
         val to = free(dir, item.name)
         val tmp = File(work, "tmp").apply { deleteRecursively() }
         val from = if (a == null) File(item.path) else {
@@ -487,9 +501,40 @@ class MainActivity : Activity() {
         if (move) from.deleteRecursively()
     }
 
+    private fun extractApfsItem(archive: File, item: Item, destination: File) {
+        val volume = item.volumeIndex ?: error("Volume APFS tidak diketahui.")
+        val targetRoot = free(destination, item.name)
+        if (!item.isDir) {
+            ApfsNative.extractFile(archive, apfsCacheDir, item, targetRoot)
+            return
+        }
+        check(targetRoot.mkdirs() || targetRoot.isDirectory) { "Folder ekspor gagal dibuat." }
+        val prefix = if (item.path == "/") "/" else item.path.trimEnd('/') + "/"
+        val descendants = cache[archive.path].orEmpty()
+            .filter { it.volumeIndex == volume && it.path.startsWith(prefix) }
+            .sortedBy { it.path.length }
+        val canonicalRoot = targetRoot.canonicalPath + File.separator
+        for (child in descendants) {
+            val relative = child.path.removePrefix(prefix)
+            if (relative.isBlank()) continue
+            val output = File(targetRoot, relative).canonicalFile
+            check(output.path.startsWith(canonicalRoot)) { "Path APFS keluar dari folder tujuan." }
+            if (child.isDir) {
+                check(output.mkdirs() || output.isDirectory) { "Folder gagal dibuat: $relative" }
+            } else {
+                output.parentFile?.mkdirs()
+                ApfsNative.extractFile(archive, apfsCacheDir, child, output)
+            }
+        }
+    }
+
     private fun clearCache() {
         if (!busy) task({ work.deleteRecursively() }) {
-            cache.clear(); clip = null; stack.clear(); go(Loc(null, root.path))
+            cache.clear()
+            apfsIndexes.clear()
+            clip = null
+            stack.clear()
+            go(Loc(null, root.path))
         }
     }
 
