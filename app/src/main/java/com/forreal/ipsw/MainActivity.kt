@@ -247,10 +247,50 @@ class MainActivity : Activity() {
                 "Pilih file berdasarkan jenis / Pick by type" to { pickType() },
                 "Tandai folder ini / Bookmark" to { bookmark() },
                 "Penanda / Bookmarks" to { bookmarks() },
+                "Periksa pembaruan / Check updates" to { checkForUpdates() },
                 "Info penyimpanan / Storage" to { storage() },
                 "Segarkan / Refresh" to { show() },
                 "Bersihkan cache" to { clearCache() }
             ))
+        }
+    }
+
+    private fun checkForUpdates() {
+        if (busy) return
+        task({ UpdateChecker.fetch(this) }) { update ->
+            if (update.available) {
+                val details = buildString {
+                    append("Versi terpasang: ").append(update.currentVersion)
+                    append("\\nVersi tersedia: ").append(update.latestVersion)
+                    if (update.changelog.isNotBlank()) {
+                        append("\\n\\nCatatan rilis:\\n")
+                        append(update.changelog.take(1800))
+                    }
+                    append("\\n\\nAPK akan diunduh dari GitHub. Pemasangan tetap memerlukan persetujuan Android.")
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Pembaruan tersedia")
+                    .setMessage(details)
+                    .setPositiveButton("Unduh APK") { _, _ ->
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl)))
+                        }.onFailure { dialog("Gagal membuka unduhan", it.message ?: "Browser tidak tersedia") }
+                    }
+                    .setNeutralButton("Lihat rilis") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                    }
+                    .setNegativeButton("Nanti", null)
+                    .show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("IPSW Explorer terbaru")
+                    .setMessage("Versi ${update.currentVersion} sudah merupakan versi terbaru yang tersedia di GitHub.")
+                    .setPositiveButton("OK", null)
+                    .setNeutralButton("Lihat GitHub") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                    }
+                    .show()
+            }
         }
     }
 
