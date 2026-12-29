@@ -62,74 +62,98 @@ class MainActivity : Activity() {
         super.onCreate(state)
         zip = SevenZip(applicationInfo.nativeLibraryDir)
         p = Palette(this)
-        window.statusBarColor = p.bg
-        if (!p.dark) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        val frame = FrameLayout(this).apply { setBackgroundColor(p.bg) }
-        val list = ListView(this).apply {
-            divider = null; clipToPadding = false; setPadding(0, dp(150), 0, dp(84)); adapter = this@MainActivity.adapter
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
         }
-        val top = Glass(this, list, p)
-        val bottom = Glass(this, list, p).apply { orientation = LinearLayout.HORIZONTAL }
-        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(8), dp(16), 0) }
-        head.addView(icon("back", p.blue) { onBackPressed() })
-        header = TextView(this).apply { textSize = 28f; setTextColor(p.text); setSingleLine(); typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        head.addView(header)
-        path = TextView(this).apply { textSize = 12f; setTextColor(p.sub); setSingleLine()
-            ellipsize = android.text.TextUtils.TruncateAt.START; setPadding(dp(20), 0, dp(16), dp(6)) }
-        search = EditText(this).apply { hint = "Cari / Search"; setSingleLine(); textSize = 15f
-            background = round(p.sub and 0x33FFFFFF, 12); setPadding(dp(14), dp(10), dp(14), dp(10)) }
-        top.addView(head); top.addView(path)
-        top.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), dp(10)) })
-        listOf<Triple<String, String, () -> Unit>>(
-            Triple("new", "Baru", { sheet(p, "Buat / New", listOf("Folder" to { newFolder() }, "File teks / Text file" to { newFile() })) }),
-            Triple("paste", "Tempel", { paste() }),
-            Triple("sort", "Urutkan", { sorting() }),
-            Triple("select", "Pilih semua", { selectAll() }),
-            Triple("more", "Aksi", { if (picked().isEmpty()) sheet(p, "Aksi", listOf("Cari di semua subfolder" to { deepSearch() }, "Pilih file berdasarkan jenis / Pick by type" to { pickType() }, "Tandai folder ini / Bookmark" to { bookmark() }, "Penanda / Bookmarks" to { bookmarks() }, "Info penyimpanan / Storage" to { storage() }, "Segarkan / Refresh" to { show() }, "Bersihkan cache" to { clearCache() })) else actions(picked()) })
-        ).forEach { (ic, label, run) ->
-            val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, dp(10)); setOnClickListener { if (!busy) run() } }
-            b.addView(ImageView(this).apply { setImageResource(res(ic)); setColorFilter(p.blue) })
-            b.addView(TextView(this).apply { text = label; textSize = 11f; setTextColor(p.blue) })
-            bottom.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        progress = ProgressBar(this).apply { visibility = View.GONE }
-        status = TextView(this).apply { visibility = View.GONE; textSize = 14f; setTextColor(p.text)
-            background = round(p.card, 14); setPadding(dp(18), dp(12), dp(18), dp(12))
-            setOnClickListener { zip.process?.destroy() } }
-        zip.onProgress = { pct -> runOnUiThread { status.text = "$pct  •  ketuk untuk batalkan" } }
-        frame.addView(list)
-        frame.addView(top, FrameLayout.LayoutParams(-1, dp(150)))
-        frame.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        frame.addView(progress, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        frame.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER).apply { topMargin = dp(70) })
-        setContentView(frame)
-        list.setOnScrollListener(object : AbsListView.OnScrollListener {
-            override fun onScrollStateChanged(v: AbsListView?, s: Int) {}
-            override fun onScroll(v: AbsListView?, a: Int, b: Int, c: Int) { top.invalidate(); bottom.invalidate() }
-        })
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            if (!p.dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+
+        // The old EditText remains the single search-state source for file operations;
+        // the Compose field mirrors it and drives the same filtering pipeline.
+        header = TextView(this)
+        path = TextView(this)
+        search = EditText(this)
+        progress = ProgressBar(this)
+        status = TextView(this)
         search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(s: android.text.Editable?) = render()
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                uiQuery = s?.toString().orEmpty()
+                render()
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
-        list.setOnItemClickListener { _, _, i, _ -> if (!busy) { if (selected.isEmpty()) tap(shown[i]) else toggle(shown[i]) } }
-        list.setOnItemLongClickListener { _, _, i, _ -> if (!busy) toggle(shown[i]); true }
-        list.setOnGenericMotionListener { _, e ->
-            val i = list.pointToPosition(e.x.toInt(), e.y.toInt())
-            val right = e.actionMasked == MotionEvent.ACTION_BUTTON_PRESS && e.actionButton == MotionEvent.BUTTON_SECONDARY
-            if (right && i >= 0 && !busy) menu(shown[i])
-            right
+
+        zip.onProgress = { pct ->
+            runOnUiThread {
+                status.text = pct
+                uiProgress = pct
+            }
         }
-        path.setOnClickListener { if (!busy && stack.last().archive == null) ask("Ke folder / Go to", stack.last().dir, true) {
-            if (File(it).isDirectory) go(Loc(null, File(it).absolutePath)) else toast("Folder tidak ada") } }
+
+        val compose = ComposeView(this).apply {
+            setContent {
+                IPSWExplorerGlassScreen(
+                    title = uiTitle,
+                    path = uiPath,
+                    query = uiQuery,
+                    items = uiItems,
+                    selected = uiSelected,
+                    busy = uiBusy,
+                    progress = uiProgress,
+                    onQuery = { value ->
+                        if (search.text.toString() != value) search.setText(value)
+                    },
+                    onBack = { onBackPressed() },
+                    onPath = {
+                        val loc = stack.lastOrNull()
+                        when {
+                            stack.size > 1 -> onBackPressed()
+                            loc?.archive == null && loc != null -> ask("Ke folder / Go to", loc.dir, true) {
+                                if (File(it).isDirectory) go(Loc(null, File(it).absolutePath))
+                                else toast("Folder tidak ada")
+                            }
+                            else -> toast("Gunakan tombol kembali untuk pindah volume")
+                        }
+                    },
+                    onOpen = { if (!busy) tap(it) },
+                    onMenu = { if (!busy) menu(it) },
+                    onToggle = { if (!busy) toggle(it) },
+                    onNew = {
+                        if (!busy) sheet(p, "Buat / New", listOf(
+                            "Folder" to { newFolder() },
+                            "File teks / Text file" to { newFile() }
+                        ))
+                    },
+                    onPaste = { if (!busy) paste() },
+                    onSort = { if (!busy) sorting() },
+                    onSelectAll = { if (!busy) selectAll() },
+                    onMore = { if (!busy) moreActions() },
+                    onCancel = {
+                        zip.process?.destroy()
+                        uiProgress = "Membatalkan…"
+                    }
+                )
+            }
+        }
+        setContentView(compose)
+
         val crash = File(getExternalFilesDir(null), "crash.txt")
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crash.writeText(e.stackTraceToString()) }
             previous?.uncaughtException(t, e)
         }
-        if (crash.exists()) { dialog("Laporan crash terakhir / Last crash", crash.readText().take(20000)); crash.delete() }
+        if (crash.exists()) {
+            dialog("Laporan crash terakhir / Last crash", crash.readText().take(20000))
+            crash.delete()
+        }
         askPermission()
         go(Loc(null, root.path))
     }
