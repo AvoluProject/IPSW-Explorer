@@ -1,0 +1,47 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip proyek (kalau yang diunggah zip)
+        run: |
+          Z=$(ls IPSWExplorer*.zip 2>/dev/null | sort -V | tail -n1)
+          if [ -n "$Z" ]; then unzip -o -q "$Z"; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Build 7-Zip for Android arm64
+        run: |
+          git clone --depth 1 --branch 24.09 https://github.com/ip7z/7zip.git /tmp/7zip
+          TC=$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+          cd /tmp/7zip/CPP/7zip/Bundles/Alone2
+          make -j4 -f ../../cmpl_clang_arm64.mak CC=$TC/aarch64-linux-android24-clang \
+            CXX=$TC/aarch64-linux-android24-clang++ CFLAGS_WARN_WALL="-Wall" LDFLAGS="-static-libstdc++"
+          BIN=$(find . -type f -name 7zz | head -n1)
+          mkdir -p $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a
+          cp "$BIN" $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/lib7zz.so
+          git clone --depth 1 --branch lzfse-1.0 https://github.com/lzfse/lzfse.git /tmp/lzfse
+          $TC/aarch64-linux-android24-clang -O2 /tmp/lzfse/src/*.c -o $GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/liblzfse.so
+      - name: Build APK
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee build.log
+      - name: Ringkasan error
+        if: failure()
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -E '^e:|error:|What went wrong' -A3 build.log | head -n 80 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPSW-Explorer-apk
+          path: app/build/outputs/apk/debug/*.apk
