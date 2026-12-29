@@ -11,11 +11,15 @@ import android.text.format.Formatter
 import android.view.*
 import android.widget.*
 import com.dd.plist.PropertyListParser
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import java.io.File
 import kotlin.concurrent.thread
 
 /** archive == null: phone storage, dir is absolute. Otherwise dir is a path inside the archive. */
-data class Loc(val archive: File?, val dir: String)
+data class Loc(val archive: File?, val dir: String, val volumeIndex: Int? = null)
 
 class MainActivity : Activity() {
     private val root = Environment.getExternalStorageDirectory()
@@ -43,6 +47,15 @@ class MainActivity : Activity() {
         override fun getView(i: Int, old: View?, parent: ViewGroup): View = row(shown[i])
     }
     private val work get() = File(getExternalFilesDir(null), "work")
+    private val apfsCacheDir get() = File(work, "apfs-partitions")
+    private val apfsIndexes = HashMap<String, ApfsIndex>()
+    private var uiTitle by mutableStateOf("IPSW Explorer")
+    private var uiPath by mutableStateOf("")
+    private var uiQuery by mutableStateOf("")
+    private var uiItems by mutableStateOf<List<Item>>(emptyList())
+    private var uiSelected by mutableStateOf<Set<String>>(emptySet())
+    private var uiBusy by mutableStateOf(false)
+    private var uiProgress by mutableStateOf<String?>(null)
     private val openable = setOf("ipsw", "zip", "dmg", "apfs", "hfs", "hfsx", "img", "ipa", "apk", "jar", "7z", "tar", "gz", "xz", "bz2", "rar", "iso", "cpio", "deb")
 
     override fun onCreate(state: Bundle?) {
