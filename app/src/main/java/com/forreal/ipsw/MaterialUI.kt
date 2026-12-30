@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items as columnItems
@@ -308,6 +310,11 @@ fun IPSWExplorerMaterialScreen(
                     modifier = Modifier.fillMaxSize().padding(insets),
                     query = query,
                     onQuery = onQuery,
+                    onNew = onNew,
+                    onPaste = onPaste,
+                    onSort = onSort,
+                    onSelectAll = onSelectAll,
+                    onMore = onMore,
                     items = visibleItems,
                     selected = selected,
                     settings = settings,
@@ -331,6 +338,11 @@ private fun FileBrowserPage(
     modifier: Modifier,
     query: String,
     onQuery: (String) -> Unit,
+    onNew: () -> Unit,
+    onPaste: () -> Unit,
+    onSort: () -> Unit,
+    onSelectAll: () -> Unit,
+    onMore: () -> Unit,
     items: List<Item>,
     selected: Set<String>,
     settings: ExplorerSettings,
@@ -358,6 +370,23 @@ private fun FileBrowserPage(
                 }
             }
         )
+
+        if (fluent) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onNew) { Text("＋ Baru") }
+                TextButton(onClick = onPaste) { Text("Tempel") }
+                TextButton(onClick = onSort) { Text("Urutkan") }
+                TextButton(onClick = onSelectAll) { Text("Pilih") }
+                TextButton(onClick = onMore) { Text("Lainnya") }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -420,7 +449,13 @@ private fun FileBrowserPage(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 100.dp),
-                verticalArrangement = Arrangement.spacedBy(if (settings.compactRows) 4.dp else 8.dp)
+                verticalArrangement = Arrangement.spacedBy(
+                    when {
+                        fluent -> 0.dp
+                        settings.compactRows -> 4.dp
+                        else -> 8.dp
+                    }
+                )
             ) {
                 columnItems(items, key = { it.key }) { item ->
                     FileItemCard(
@@ -644,13 +679,15 @@ private fun SettingsPage(
                         )
                     }
                 }
-                SettingsSwitch(
-                    title = "Warna dinamis Material You",
-                    description = "Ikuti warna wallpaper Android pada perangkat yang mendukung.",
-                    checked = settings.dynamicColors,
-                    onChecked = { onChange(settings.copy(dynamicColors = it)) }
-                )
-                Text("Warna aksen", style = MaterialTheme.typography.labelLarge)
+                if (!fluent) {
+                    SettingsSwitch(
+                        title = "Warna dinamis Material You",
+                        description = "Ikuti warna wallpaper Android pada perangkat yang mendukung.",
+                        checked = settings.dynamicColors,
+                        onChecked = { onChange(settings.copy(dynamicColors = it)) }
+                    )
+                }
+                Text(if (fluent) "Warna aksen Fluent" else "Warna aksen", style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AccentChip("blue", "Biru", settings, onChange)
