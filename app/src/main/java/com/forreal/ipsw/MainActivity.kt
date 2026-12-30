@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 val oldText = diagnosticLog.readText()
                 diagnosticLog.writeText(oldText.takeLast(80_000))
             }
-            diagnosticLog.appendText("${System.currentTimeMillis()} [${Thread.currentThread().name}] $stage\\n")
+            diagnosticLog.appendText("${System.currentTimeMillis()} [${Thread.currentThread().name}] $stage\n")
         }
     }
 
@@ -81,10 +81,10 @@ class MainActivity : ComponentActivity() {
         runCatching {
             diagnosticsDir.mkdirs()
             crashReport.writeText(
-                "Stage: $stage\\n" +
-                    "Time: ${java.util.Date()}\\n" +
-                    "Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\\n" +
-                    "Device: ${Build.MANUFACTURER} ${Build.MODEL}\\n\\n" +
+                "Stage: $stage\n" +
+                    "Time: ${java.util.Date()}\n" +
+                    "Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n" +
+                    "Device: ${Build.MANUFACTURER} ${Build.MODEL}\n\n" +
                     error.stackTraceToString()
             )
         }
@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .take(4)
             if (relevant.isNotEmpty()) {
-                val report = relevant.joinToString("\\n\\n------------------------------\\n\\n") { info ->
+                val report = relevant.joinToString("\n\n------------------------------\n\n") { info ->
                     val reason = when (info.reason) {
                         android.app.ApplicationExitInfo.REASON_CRASH -> "Java/Kotlin crash"
                         android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash"
@@ -130,12 +130,12 @@ class MainActivity : ComponentActivity() {
                         info.traceInputStream?.use { it.readBytes().toString(Charsets.UTF_8).take(9000) }.orEmpty()
                     }.getOrDefault("")
                     buildString {
-                        append("Time: ").append(java.util.Date(info.timestamp)).append('\\n')
-                        append("Reason: ").append(reason).append(" (").append(info.reason).append(')').append('\\n')
-                        append("Status: ").append(info.status).append(" | Importance: ").append(info.importance).append('\\n')
-                        append("Process: ").append(info.processName).append('\\n')
-                        append("Description: ").append(info.description ?: "-").append('\\n')
-                        if (trace.isNotBlank()) append("\\nTrace:\\n").append(trace)
+                        append("Time: ").append(java.util.Date(info.timestamp)).append('\n')
+                        append("Reason: ").append(reason).append(" (").append(info.reason).append(')').append('\n')
+                        append("Status: ").append(info.status).append(" | Importance: ").append(info.importance).append('\n')
+                        append("Process: ").append(info.processName).append('\n')
+                        append("Description: ").append(info.description ?: "-").append('\n')
+                        if (trace.isNotBlank()) append("\nTrace:\n").append(trace)
                     }
                 }
                 diagnosticsDir.mkdirs()
@@ -151,9 +151,9 @@ class MainActivity : ComponentActivity() {
             "RIWAYAT EXIT ANDROID" to exitReport,
             "LOG STARTUP" to diagnosticLog
         ).mapNotNull { (label, file) ->
-            if (file.exists() && file.length() > 0) "$label\\n${file.readText().takeLast(12000)}" else null
+            if (file.exists() && file.length() > 0) "$label\n${file.readText().takeLast(12000)}" else null
         }
-        dialog("Diagnostik / Startup log", parts.joinToString("\\n\\n==============================\\n\\n").ifBlank {
+        dialog("Diagnostik / Startup log", parts.joinToString("\n\n==============================\n\n").ifBlank {
             "Belum ada crash atau log diagnostik."
         }.takeLast(26000))
     }
