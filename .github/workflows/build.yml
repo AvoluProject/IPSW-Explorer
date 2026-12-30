@@ -148,6 +148,7 @@ jobs:
             - Android APK, debug-signed for testing
             - SHA-256 checksum included
             - Material 3 / Material You file manager with persistent theme, palette and layout settings
+            - Extracted-entry cache validation to prevent reuse of stale or partial files
             - ZIP central-directory fallback, CRC recovery attempts, and safe archive path handling
             - Internal crash diagnostics and Android process-exit/ANR/native-crash history
             - Native read-only DMG/APFS reader for unencrypted volumes
