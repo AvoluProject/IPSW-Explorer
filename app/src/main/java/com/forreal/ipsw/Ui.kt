@@ -12,15 +12,51 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Small palette retained for native file-operation dialogs. Main UI uses Material 3. */
-class Palette(context: Context) {
-    val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-        Configuration.UI_MODE_NIGHT_YES
-    val bg = Color.parseColor(if (dark) "#121318" else "#F7F7FA")
-    val card = Color.parseColor(if (dark) "#24262D" else "#FFFFFF")
+/** Palette for native dialogs that follow the active Compose design system. */
+class Palette(context: Context, settings: ExplorerSettings = ExplorerSettings()) {
+    val dark = when (settings.themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+    }
+    private val fluent = settings.designSystem == "fluent"
+    val bg = Color.parseColor(
+        when {
+            fluent && dark -> "#202020"
+            fluent -> "#F3F3F3"
+            dark -> "#121318"
+            else -> "#F7F7FA"
+        }
+    )
+    val card = Color.parseColor(
+        when {
+            fluent && dark -> "#292929"
+            fluent -> "#FFFFFF"
+            dark -> "#24262D"
+            else -> "#FFFFFF"
+        }
+    )
     val text = if (dark) Color.WHITE else Color.BLACK
     val sub = Color.parseColor(if (dark) "#BFC5D2" else "#5D6470")
-    val blue = Color.parseColor(if (dark) "#A8C7FA" else "#315EA8")
+    val blue = Color.parseColor(
+        when {
+            fluent && dark && settings.accent == "blue" -> "#60CDFF"
+            fluent && settings.accent == "blue" -> "#0078D4"
+            dark && settings.accent == "purple" -> "#D0BCFF"
+            dark && settings.accent == "green" -> "#A4D18B"
+            dark && settings.accent == "orange" -> "#FFB96F"
+            dark && settings.accent == "pink" -> "#FFB0D2"
+            dark && settings.accent == "teal" -> "#80D5D2"
+            dark -> "#A8C7FA"
+            settings.accent == "purple" -> "#6750A4"
+            settings.accent == "green" -> "#386A20"
+            settings.accent == "orange" -> "#8D4E00"
+            settings.accent == "pink" -> "#9A4070"
+            settings.accent == "teal" -> "#006A6A"
+            else -> "#315EA8"
+        }
+    )
 }
 
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -30,13 +66,13 @@ fun Context.round(color: Int, radius: Int) = GradientDrawable().apply {
     cornerRadius = dp(radius).toFloat()
 }
 
-/** Plain Material-like action list. No blur, backdrop sampling, or translucent glass. */
+/** Plain action list. No blur, backdrop sampling, or translucent glass. */
 fun Context.sheet(palette: Palette, title: String, actions: List<Pair<String, () -> Unit>>) {
     val dialog = Dialog(this)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val content = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = round(palette.card, 20)
+        background = round(palette.card, 12)
         setPadding(dp(8), dp(8), dp(8), dp(8))
     }
 
