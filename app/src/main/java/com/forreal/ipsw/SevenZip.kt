@@ -257,6 +257,8 @@ class SevenZip(nativeDir: String) {
         }
         if (code > 1) {
             if (extractZipBestEffort(archive, entry, dest, keepPaths)) return
+            val partial = if (keepPaths) File(dest, entry) else File(dest, entry.substringAfterLast('/'))
+            partial.delete()
             val details = log.joinToString("\\n").takeLast(1800)
             val crc = details.contains("CRC Failed", ignoreCase = true) ||
                 details.contains("CRC error", ignoreCase = true)
