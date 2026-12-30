@@ -49,7 +49,7 @@ private fun accentPair(name: String): AccentPair = when (name) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IPSWExplorerMaterialScreen(
+fun IPSWExplorerScreen(
     title: String,
     path: String,
     query: String,
@@ -655,7 +655,7 @@ private fun SettingsPage(
                     )
                     FilterChip(
                         selected = settings.designSystem == "fluent",
-                        onClick = { onChange(settings.copy(designSystem = "fluent", dynamicColors = false)) },
+                        onClick = { onChange(settings.copy(designSystem = "fluent")) },
                         label = { Text("Microsoft Fluent") }
                     )
                 }
