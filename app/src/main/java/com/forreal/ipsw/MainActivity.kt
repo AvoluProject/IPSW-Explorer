@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                IPSWExplorerMaterialScreen(
+                IPSWExplorerScreen(
                     title = uiTitle,
                     path = uiPath,
                     query = uiQuery,
