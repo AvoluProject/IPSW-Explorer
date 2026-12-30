@@ -887,7 +887,10 @@ class MainActivity : ComponentActivity() {
                 if (!out.exists() || out.length() != item.size) zip.extract(a, item.path, dest, false)
                 out
             }) {
-                zip.lastWarning?.let { toast(it) }
+                zip.lastWarning?.let {
+                    recordStartupStage("ZIP recovery warning: $it")
+                    toast(it)
+                }
                 if (isArchive) open(it) else if (!preview(it)) view(it)
             }
         }
