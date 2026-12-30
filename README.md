@@ -1,6 +1,6 @@
 # IPSW Explorer
 
-An Android file manager and Apple firmware archive explorer with a native Liquid Glass interface and read-only APFS browsing.
+An Android file manager and Apple firmware archive explorer with a customizable Material You interface and read-only APFS browsing.
 
 ## Features
 
@@ -13,8 +13,17 @@ An Android file manager and Apple firmware archive explorer with a native Liquid
 - Filter file selections by image, video, audio, document or Apple-asset type.
 - Search, sort, multi-select, inspect metadata, and manage files.
 - Check for new ARM64 releases from the app, review release notes, and open the official GitHub APK download link.
-- Use the Backdrop Liquid Glass Compose UI: live backdrop sampling, vibrancy, blur, lens/refraction, highlights and shadows.
+- Customize the Material 3 interface with system/light/dark themes, Android dynamic colors, six accent palettes, list/grid layout, compact rows, hidden-file visibility and file-size labels.
+- Use a ZArchiver-inspired file workflow with separate Files, Tools and Settings areas, clear breadcrumbs, search, filtering and contextual operations.
+- Recover ZIP directory listings through the central directory when an individual entry fails CRC validation, and attempt best-effort extraction only when the recovered byte count matches the declared size.
 - ARM64 Android build. Minimum Android version: Android 7.0 (API 24).
+
+## Archive integrity
+
+- CRC is an integrity check. A mismatched CRC means the archive entry may be damaged or incomplete; the app never silently marks such content as verified.
+- For ZIP-based IPSW containers, the Java ZIP central-directory fallback can still display the archive index when 7-Zip reports errors for an individual payload.
+- Best-effort ZIP extraction is accepted only when the recovered byte count matches the size recorded in the ZIP directory. A warning is shown when a CRC mismatch was encountered. This does not reconstruct missing or altered bytes.
+- DMG/APFS parsing still depends on the image's block structures being readable. Damaged image data may remain impossible to open even when its filename can be listed.
 
 ## APFS limits
 
@@ -64,12 +73,12 @@ On Android 11 and later, the app requests the broad file-management permission u
 
 ## Third-party components
 
-- [Backdrop / AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), Liquid Glass backdrop effects for Compose (Apache-2.0; license included in `licenses/`).
 - [DPP](https://github.com/Dil4rd/dpp) APFS and UDIF reader crates (MIT; license included in `licenses/`).
 - [7-Zip](https://github.com/ip7z/7zip), archive listing and extraction.
 - [LZFSE](https://github.com/lzfse/lzfse), supported Apple firmware payload decompression.
 - [dd-plist](https://github.com/3breadt/dd-plist), property-list parsing.
-- AndroidX and JetBrains Compose libraries.
+- AndroidX Activity Compose and Material 3 libraries.
+- JetBrains Compose runtime, UI and foundation libraries.
 
 The app does not bundle Apple firmware. Users must provide images and firmware files they are entitled to access.
 
