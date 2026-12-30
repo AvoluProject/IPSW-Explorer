@@ -39,6 +39,7 @@ class Palette(context: Context, settings: ExplorerSettings = ExplorerSettings())
     )
     val text = if (dark) Color.WHITE else Color.BLACK
     val sub = Color.parseColor(if (dark) "#BFC5D2" else "#5D6470")
+    val cornerRadius = if (fluent) 6 else 16
     val blue = Color.parseColor(
         when {
             fluent && dark && settings.accent == "blue" -> "#60CDFF"
@@ -72,7 +73,7 @@ fun Context.sheet(palette: Palette, title: String, actions: List<Pair<String, ()
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val content = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = round(palette.card, 12)
+        background = round(palette.card, palette.cornerRadius)
         setPadding(dp(8), dp(8), dp(8), dp(8))
     }
 
