@@ -164,8 +164,83 @@ class SevenZip(nativeDir: String) {
         require(isSafeEntry(entry)) { "Path di dalam arsip tidak aman: $entry" }
     }
 
+    fun clearWarning() {
+        lastWarning = null
+    }
+
+    /**
+     * ZIP central-directory fallback. ZipFile validates the entry CRC only at the end
+     * of the stream, so a complete payload with a mismatched CRC can still be recovered.
+     * Recovery is accepted only when the actual byte count matches the declared size.
+     */
+    private fun extractZipBestEffort(
+        archive: File,
+        entry: String,
+        dest: File,
+        keepPaths: Boolean
+    ): Boolean {
+        var output: File? = null
+        return try {
+            ZipFile(archive).use { zip ->
+                val zipEntry = zip.getEntry(entry) ?: return@use false
+                if (!isSafeEntry(zipEntry.name)) return@use false
+                if (zipEntry.isDirectory) {
+                    val directory = if (keepPaths) File(dest, zipEntry.name) else dest
+                    return@use directory.mkdirs() || directory.isDirectory
+                }
+                val clean = zipEntry.name.replace('\\\\', '/')
+                val candidate = if (keepPaths) File(dest, clean) else File(dest, clean.substringAfterLast('/'))
+                val base = dest.canonicalFile
+                val target = candidate.canonicalFile
+                if (!target.path.startsWith(base.path + File.separator)) return@use false
+                target.parentFile?.mkdirs()
+                var crcMessage: String? = null
+                try {
+                    zip.getInputStream(zipEntry).use { input ->
+                        target.outputStream().buffered().use { outputStream ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = try {
+                                    input.read(buffer)
+                                } catch (error: ZipException) {
+                                    if (error.message.orEmpty().contains("CRC", ignoreCase = true)) {
+                                        crcMessage = error.message
+                                        break
+                                    }
+                                    throw error
+                                }
+                                if (count < 0) break
+                                if (count > 0) outputStream.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                } catch (error: ZipException) {
+                    if (error.message.orEmpty().contains("CRC", ignoreCase = true)) {
+                        crcMessage = error.message
+                    } else {
+                        throw error
+                    }
+                }
+                val expectedSize = zipEntry.size
+                if (expectedSize >= 0L && target.length() != expectedSize) {
+                    target.delete()
+                    return@use false
+                }
+                output = target
+                if (crcMessage != null) {
+                    lastWarning = "File berhasil dipulihkan dengan CRC yang tidak cocok: ${zipEntry.name}. Periksa file sebelum digunakan."
+                }
+                true
+            }
+        } catch (_: Exception) {
+            output?.delete()
+            false
+        }
+    }
+
     /** keepPaths=false: single file; true: folder with its structure. */
     fun extract(archive: File, entry: String, dest: File, keepPaths: Boolean) {
+        lastWarning = null
         validateEntry(entry)
         check(archive.isFile) { "Arsip tidak ditemukan: ${archive.path}" }
         dest.mkdirs()
@@ -181,10 +256,12 @@ class SevenZip(nativeDir: String) {
             if (log.size > 16) log.removeFirst()
         }
         if (code > 1) {
+            if (extractZipBestEffort(archive, entry, dest, keepPaths)) return
             val details = log.joinToString("\\n").takeLast(1800)
-            val crc = details.contains("CRC Failed", ignoreCase = true)
+            val crc = details.contains("CRC Failed", ignoreCase = true) ||
+                details.contains("CRC error", ignoreCase = true)
             error(
-                if (crc) "CRC tidak cocok saat mengekstrak '$entry'. Data file ini kemungkinan rusak atau unduhannya tidak lengkap.\\n\\n$details"
+                if (crc) "CRC tidak cocok saat mengekstrak '$entry'. Data file kemungkinan rusak atau unduhannya tidak lengkap.\\n\\n$details"
                 else "7-Zip gagal mengekstrak '$entry' (kode $code).\\n\\n$details"
             )
         }
