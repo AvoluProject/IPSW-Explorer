@@ -245,19 +245,40 @@ fun IPSWExplorerScreen(
                         selected = page == 0,
                         onClick = { page = 0 },
                         icon = { Text("▦", fontSize = 20.sp) },
-                        label = { Text("File") }
+                        label = { Text("File") },
+                        colors = if (fluent) NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = Color.Transparent,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ) else NavigationBarItemDefaults.colors()
                     )
                     NavigationBarItem(
                         selected = page == 1,
                         onClick = { page = 1 },
                         icon = { Text("⌘", fontSize = 20.sp) },
-                        label = { Text("Alat") }
+                        label = { Text("Alat") },
+                        colors = if (fluent) NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = Color.Transparent,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ) else NavigationBarItemDefaults.colors()
                     )
                     NavigationBarItem(
                         selected = page == 2,
                         onClick = { page = 2 },
                         icon = { Text("⚙", fontSize = 20.sp) },
-                        label = { Text("Setelan") }
+                        label = { Text("Setelan") },
+                        colors = if (fluent) NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = Color.Transparent,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ) else NavigationBarItemDefaults.colors()
                     )
                 }
             },
