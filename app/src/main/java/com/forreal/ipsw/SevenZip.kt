@@ -53,14 +53,14 @@ class SevenZip(nativeDir: String) {
         }
     }
 
-    private fun isSafeEntry(raw: String): Boolean {
+    internal fun isSafeEntry(raw: String): Boolean {
         if (raw.isBlank() || '\u0000' in raw) return false
         val path = raw.replace('\\', '/')
         if (path.startsWith("/") || Regex("^[A-Za-z]:").containsMatchIn(path)) return false
         return path.split('/').none { it == ".." }
     }
 
-    private fun zipCentralDirectory(archive: File): List<Item> {
+    internal fun zipCentralDirectory(archive: File): List<Item> {
         val entries = ArrayList<Item>()
         ZipFile(archive).use { zip ->
             val enumeration = zip.entries()
@@ -173,7 +173,7 @@ class SevenZip(nativeDir: String) {
      * of the stream, so a complete payload with a mismatched CRC can still be recovered.
      * Recovery is accepted only when the actual byte count matches the declared size.
      */
-    private fun extractZipBestEffort(
+    internal fun extractZipBestEffort(
         archive: File,
         entry: String,
         dest: File,
