@@ -60,8 +60,111 @@ class MainActivity : ComponentActivity() {
     private var uiProgress by mutableStateOf<String?>(null)
     private val openable = setOf("ipsw", "zip", "dmg", "apfs", "hfs", "hfsx", "img", "ipa", "apk", "jar", "7z", "tar", "gz", "xz", "bz2", "rar", "iso", "cpio", "deb")
 
+    private val diagnosticsDir get() = File(filesDir, "diagnostics")
+    private val diagnosticLog get() = File(diagnosticsDir, "startup.log")
+    private val crashReport get() = File(diagnosticsDir, "last-crash.txt")
+    private val exitReport get() = File(diagnosticsDir, "last-system-exit.txt")
+
+    @Synchronized
+    private fun recordStartupStage(stage: String) {
+        runCatching {
+            diagnosticsDir.mkdirs()
+            if (diagnosticLog.length() > 180_000) {
+                val oldText = diagnosticLog.readText()
+                diagnosticLog.writeText(oldText.takeLast(80_000))
+            }
+            diagnosticLog.appendText("${System.currentTimeMillis()} [${Thread.currentThread().name}] $stage\\n")
+        }
+    }
+
+    private fun recordFailure(stage: String, error: Throwable) {
+        runCatching {
+            diagnosticsDir.mkdirs()
+            crashReport.writeText(
+                "Stage: $stage\\n" +
+                    "Time: ${java.util.Date()}\\n" +
+                    "Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\\n" +
+                    "Device: ${Build.MANUFACTURER} ${Build.MODEL}\\n\\n" +
+                    error.stackTraceToString()
+            )
+        }
+        recordStartupStage("FAILURE at $stage: ${error.javaClass.name}: ${error.message}")
+    }
+
+    private fun installCrashDiagnostics() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            recordFailure("uncaught on ${thread.name}", error)
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun collectPreviousSystemExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val manager = getSystemService(android.app.ActivityManager::class.java) ?: return
+            val relevant = manager.getHistoricalProcessExitReasons(packageName, 0, 10)
+                .filter { info ->
+                    info.processName == packageName && info.reason in setOf(
+                        android.app.ApplicationExitInfo.REASON_CRASH,
+                        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                        android.app.ApplicationExitInfo.REASON_ANR,
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY,
+                        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+                        android.app.ApplicationExitInfo.REASON_SIGNALED,
+                        android.app.ApplicationExitInfo.REASON_UNCAUGHT_EXCEPTION
+                    )
+                }
+                .take(4)
+            if (relevant.isNotEmpty()) {
+                val report = relevant.joinToString("\\n\\n------------------------------\\n\\n") { info ->
+                    val reason = when (info.reason) {
+                        android.app.ApplicationExitInfo.REASON_CRASH -> "Java/Kotlin crash"
+                        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash"
+                        android.app.ApplicationExitInfo.REASON_ANR -> "ANR / aplikasi tidak merespons"
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Dihentikan karena memori rendah"
+                        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Inisialisasi gagal"
+                        android.app.ApplicationExitInfo.REASON_SIGNALED -> "Process dihentikan oleh signal"
+                        android.app.ApplicationExitInfo.REASON_UNCAUGHT_EXCEPTION -> "Uncaught exception"
+                        else -> "Unknown"
+                    }
+                    val trace = runCatching {
+                        info.traceInputStream?.use { it.readBytes().toString(Charsets.UTF_8).take(9000) }.orEmpty()
+                    }.getOrDefault("")
+                    buildString {
+                        append("Time: ").append(java.util.Date(info.timestamp)).append('\\n')
+                        append("Reason: ").append(reason).append(" (").append(info.reason).append(')').append('\\n')
+                        append("Status: ").append(info.status).append(" | Importance: ").append(info.importance).append('\\n')
+                        append("Process: ").append(info.processName).append('\\n')
+                        append("Description: ").append(info.description ?: "-").append('\\n')
+                        if (trace.isNotBlank()) append("\\nTrace:\\n").append(trace)
+                    }
+                }
+                diagnosticsDir.mkdirs()
+                exitReport.writeText(report)
+                recordStartupStage("Previous Android process exit captured")
+            }
+        }.onFailure { recordFailure("collect previous process exit", it) }
+    }
+
+    private fun showDiagnostics() {
+        val parts = listOf(
+            "CRASH TERAKHIR" to crashReport,
+            "RIWAYAT EXIT ANDROID" to exitReport,
+            "LOG STARTUP" to diagnosticLog
+        ).mapNotNull { (label, file) ->
+            if (file.exists() && file.length() > 0) "$label\\n${file.readText().takeLast(12000)}" else null
+        }
+        dialog("Diagnostik / Startup log", parts.joinToString("\\n\\n==============================\\n\\n").ifBlank {
+            "Belum ada crash atau log diagnostik."
+        }.takeLast(26000))
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        installCrashDiagnostics()
+        collectPreviousSystemExit()
+        recordStartupStage("onCreate entered")
         zip = SevenZip(applicationInfo.nativeLibraryDir)
         p = Palette(this)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -147,18 +250,11 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(compose)
 
-        val crash = File(getExternalFilesDir(null), "crash.txt")
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { crash.writeText(e.stackTraceToString()) }
-            previous?.uncaughtException(t, e)
-        }
-        if (crash.exists()) {
-            dialog("Laporan crash terakhir / Last crash", crash.readText().take(20000))
-            crash.delete()
-        }
+        recordStartupStage("ComposeView attached")
         askPermission()
+        recordStartupStage("permission flow requested")
         go(Loc(null, root.path))
+        recordStartupStage("initial storage view rendered")
     }
 
     private fun res(n: String) = resources.getIdentifier("ic_$n", "drawable", packageName)
@@ -251,6 +347,7 @@ class MainActivity : ComponentActivity() {
                 "Tandai folder ini / Bookmark" to { bookmark() },
                 "Penanda / Bookmarks" to { bookmarks() },
                 "Periksa pembaruan / Check updates" to { checkForUpdates() },
+                "Diagnostik / Startup log" to { showDiagnostics() },
                 "Info penyimpanan / Storage" to { storage() },
                 "Segarkan / Refresh" to { show() },
                 "Bersihkan cache" to { clearCache() }
@@ -583,14 +680,29 @@ class MainActivity : ComponentActivity() {
 
     private fun askPermission() {
         if (Build.VERSION.SDK_INT >= 30) {
-            if (!Environment.isExternalStorageManager()) startActivity(Intent(
-                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            if (!Environment.isExternalStorageManager()) runCatching {
+                startActivity(Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                ))
+            }.onFailure {
+                recordFailure("open all-files permission settings", it)
+                toast("Pengaturan akses file tidak dapat dibuka.")
+            }
         } else if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
         }
     }
 
-    override fun onResume() { super.onResume(); if (!busy && stack.lastOrNull()?.archive == null && stack.isNotEmpty()) show() }
+    override fun onResume() {
+        super.onResume()
+        if (!busy && stack.lastOrNull()?.archive == null && stack.isNotEmpty()) {
+            runCatching { show() }.onFailure {
+                recordFailure("onResume/show storage", it)
+                toast("Gagal memuat penyimpanan. Buka Diagnostik di menu Lainnya.")
+            }
+        }
+    }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         show()
