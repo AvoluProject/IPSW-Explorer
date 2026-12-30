@@ -30,7 +30,8 @@ data class ExplorerSettings(
     val gridView: Boolean = false,
     val compactRows: Boolean = false,
     val showHidden: Boolean = false,
-    val showFileSizes: Boolean = true
+    val showFileSizes: Boolean = true,
+    val designSystem: String = "material"
 )
 
 private data class AccentPair(val light: Color, val dark: Color)
@@ -85,7 +86,43 @@ fun IPSWExplorerMaterialScreen(
         else -> systemDark
     }
     val pair = accentPair(settings.accent)
+    val fluent = settings.designSystem == "fluent"
+    val fluentAccent = if (settings.accent == "blue") {
+        if (dark) Color(0xFF60CDFF) else Color(0xFF0078D4)
+    } else if (dark) pair.dark else pair.light
     val colors = when {
+        fluent && dark -> darkColorScheme(
+            primary = fluentAccent,
+            onPrimary = Color(0xFF00344D),
+            primaryContainer = Color(0xFF004D70),
+            onPrimaryContainer = Color(0xFFD1F0FF),
+            secondary = Color(0xFFB8C8D4),
+            onSecondary = Color(0xFF24323B),
+            background = Color(0xFF202020),
+            onBackground = Color(0xFFF3F3F3),
+            surface = Color(0xFF292929),
+            onSurface = Color(0xFFF3F3F3),
+            surfaceVariant = Color(0xFF333333),
+            onSurfaceVariant = Color(0xFFD0D0D0),
+            outline = Color(0xFF858585),
+            outlineVariant = Color(0xFF484848)
+        )
+        fluent -> lightColorScheme(
+            primary = fluentAccent,
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFD6EBF8),
+            onPrimaryContainer = Color(0xFF00344D),
+            secondary = Color(0xFF52616B),
+            onSecondary = Color.White,
+            background = Color(0xFFF3F3F3),
+            onBackground = Color(0xFF1A1A1A),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF1A1A1A),
+            surfaceVariant = Color(0xFFF8F8F8),
+            onSurfaceVariant = Color(0xFF4B4B4B),
+            outline = Color(0xFF8A8A8A),
+            outlineVariant = Color(0xFFE1E1E1)
+        )
         settings.dynamicColors && Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme(
@@ -110,7 +147,13 @@ fun IPSWExplorerMaterialScreen(
 
     MaterialTheme(
         colorScheme = colors,
-        shapes = Shapes(
+        shapes = if (fluent) Shapes(
+            extraSmall = RoundedCornerShape(2.dp),
+            small = RoundedCornerShape(4.dp),
+            medium = RoundedCornerShape(6.dp),
+            large = RoundedCornerShape(8.dp),
+            extraLarge = RoundedCornerShape(10.dp)
+        ) else Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(16.dp),
@@ -130,6 +173,7 @@ fun IPSWExplorerMaterialScreen(
         }
 
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
                     title = {
@@ -183,11 +227,18 @@ fun IPSWExplorerMaterialScreen(
                             TextButton(onClick = onSelectAll) { Text(if (selected.isEmpty()) "Pilih" else "Semua") }
                             IconButton(onClick = onMore) { Text("⋮", fontSize = 22.sp) }
                         }
-                    }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (fluent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
             },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = if (fluent) 0.dp else 3.dp
+                ) {
                     NavigationBarItem(
                         selected = page == 0,
                         onClick = { page = 0 },
@@ -210,11 +261,20 @@ fun IPSWExplorerMaterialScreen(
             },
             floatingActionButton = {
                 if (page == 0) {
-                    ExtendedFloatingActionButton(
-                        onClick = onNew,
-                        icon = { Text("＋", fontSize = 20.sp) },
-                        text = { Text("Baru") }
-                    )
+                    if (fluent) {
+                        FloatingActionButton(
+                            onClick = onNew,
+                            shape = RoundedCornerShape(6.dp),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ) { Text("＋", fontSize = 22.sp) }
+                    } else {
+                        ExtendedFloatingActionButton(
+                            onClick = onNew,
+                            icon = { Text("＋", fontSize = 20.sp) },
+                            text = { Text("Baru") }
+                        )
+                    }
                 }
             }
         ) { insets ->
@@ -234,13 +294,15 @@ fun IPSWExplorerMaterialScreen(
                     onClearCache = onClearCache,
                     onCancel = onCancel,
                     busy = busy,
-                    progress = progress
+                    progress = progress,
+                    fluent = fluent
                 )
                 2 -> SettingsPage(
                     modifier = Modifier.fillMaxSize().padding(insets),
                     settings = settings,
                     onChange = onSettingsChange,
-                    onReset = { onSettingsChange(ExplorerSettings()) }
+                    onReset = { onSettingsChange(ExplorerSettings()) },
+                    fluent = fluent
                 )
                 else -> FileBrowserPage(
                     modifier = Modifier.fillMaxSize().padding(insets),
@@ -256,7 +318,8 @@ fun IPSWExplorerMaterialScreen(
                     onToggle = onToggle,
                     busy = busy,
                     progress = progress,
-                    onCancel = onCancel
+                    onCancel = onCancel,
+                    fluent = fluent
                 )
             }
         }
@@ -278,7 +341,8 @@ private fun FileBrowserPage(
     onToggle: (Item) -> Unit,
     busy: Boolean,
     progress: String?,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    fluent: Boolean
 ) {
     Column(modifier) {
         OutlinedTextField(
@@ -347,7 +411,8 @@ private fun FileBrowserPage(
                         showFileSizes = settings.showFileSizes,
                         onOpen = { if (selected.isEmpty()) onOpen(item) else onToggle(item) },
                         onMenu = { onMenu(item) },
-                        onToggle = { onToggle(item) }
+                        onToggle = { onToggle(item) },
+                        fluent = fluent
                     )
                 }
             }
@@ -367,7 +432,8 @@ private fun FileBrowserPage(
                         showFileSizes = settings.showFileSizes,
                         onOpen = { if (selected.isEmpty()) onOpen(item) else onToggle(item) },
                         onMenu = { onMenu(item) },
-                        onToggle = { onToggle(item) }
+                        onToggle = { onToggle(item) },
+                        fluent = fluent
                     )
                 }
             }
@@ -385,7 +451,8 @@ private fun FileItemCard(
     showFileSizes: Boolean,
     onOpen: () -> Unit,
     onMenu: () -> Unit,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    fluent: Boolean
 ) {
     val icon = when {
         item.isDir -> "📁"
@@ -395,11 +462,14 @@ private fun FileItemCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onOpen() },
-        shape = MaterialTheme.shapes.large,
+        shape = if (fluent) RoundedCornerShape(6.dp) else MaterialTheme.shapes.large,
+        border = if (fluent) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else if (fluent) MaterialTheme.colorScheme.surface
             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .58f)
-        )
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (fluent) 0.dp else 1.dp)
     ) {
         if (grid) {
             Column(
@@ -469,7 +539,8 @@ private fun ToolsPage(
     onClearCache: () -> Unit,
     onCancel: () -> Unit,
     busy: Boolean,
-    progress: String?
+    progress: String?,
+    fluent: Boolean
 ) {
     LazyColumn(
         modifier = modifier,
@@ -477,18 +548,18 @@ private fun ToolsPage(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { Text("Operasi file", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        item { ToolAction("Buat folder / file", "Buat item baru di folder aktif", onNew) }
-        item { ToolAction("Tempel", "Salin atau pindahkan item dari clipboard internal", onPaste) }
-        item { ToolAction("Urutkan", "Atur urutan berdasarkan nama, ukuran, atau jenis", onSort) }
-        item { ToolAction("Pilih item", "Pilih semua item yang sedang terlihat", onSelectAll) }
-        item { ToolAction("Aksi lainnya", "Cari mendalam, pilih berdasarkan jenis, dan operasi lanjutan", onMore) }
+        item { ToolAction("Buat folder / file", "Buat item baru di folder aktif", onNew, fluent) }
+        item { ToolAction("Tempel", "Salin atau pindahkan item dari clipboard internal", onPaste, fluent) }
+        item { ToolAction("Urutkan", "Atur urutan berdasarkan nama, ukuran, atau jenis", onSort, fluent) }
+        item { ToolAction("Pilih item", "Pilih semua item yang sedang terlihat", onSelectAll, fluent) }
+        item { ToolAction("Aksi lainnya", "Cari mendalam, pilih berdasarkan jenis, dan operasi lanjutan", onMore, fluent) }
         item { Spacer(Modifier.height(8.dp)); Text("Navigasi dan sistem", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        item { ToolAction("Penanda folder", "Buka daftar folder yang disimpan", onBookmarks) }
-        item { ToolAction("Penyimpanan", "Lihat kapasitas dan ruang kosong perangkat", onStorage) }
-        item { ToolAction("Segarkan", "Muat ulang isi folder saat ini", onRefresh) }
-        item { ToolAction("Diagnostik", "Baca log startup, crash, dan riwayat penghentian proses", onDiagnostics) }
-        item { ToolAction("Periksa pembaruan", "Cek rilis terbaru IPSW Explorer", onUpdates) }
-        item { ToolAction("Bersihkan cache kerja", "Hapus file sementara hasil ekstraksi", onClearCache) }
+        item { ToolAction("Penanda folder", "Buka daftar folder yang disimpan", onBookmarks, fluent) }
+        item { ToolAction("Penyimpanan", "Lihat kapasitas dan ruang kosong perangkat", onStorage, fluent) }
+        item { ToolAction("Segarkan", "Muat ulang isi folder saat ini", onRefresh, fluent) }
+        item { ToolAction("Diagnostik", "Baca log startup, crash, dan riwayat penghentian proses", onDiagnostics, fluent) }
+        item { ToolAction("Periksa pembaruan", "Cek rilis terbaru IPSW Explorer", onUpdates, fluent) }
+        item { ToolAction("Bersihkan cache kerja", "Hapus file sementara hasil ekstraksi", onClearCache, fluent) }
         if (busy) {
             item {
                 Card {
@@ -505,10 +576,15 @@ private fun ToolsPage(
 }
 
 @Composable
-private fun ToolAction(title: String, description: String, onClick: () -> Unit) {
+private fun ToolAction(title: String, description: String, onClick: () -> Unit, fluent: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
+        shape = if (fluent) RoundedCornerShape(6.dp) else MaterialTheme.shapes.large,
+        border = if (fluent) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = if (fluent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (fluent) 0.dp else 1.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -525,7 +601,8 @@ private fun SettingsPage(
     modifier: Modifier,
     settings: ExplorerSettings,
     onChange: (ExplorerSettings) -> Unit,
-    onReset: () -> Unit
+    onReset: () -> Unit,
+    fluent: Boolean
 ) {
     LazyColumn(
         modifier = modifier,
@@ -533,7 +610,30 @@ private fun SettingsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SettingsCard(title = "Tema") {
+            SettingsCard(title = "Gaya antarmuka", fluent = fluent) {
+                Text("Pilih desain aplikasi", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = settings.designSystem == "material",
+                        onClick = { onChange(settings.copy(designSystem = "material")) },
+                        label = { Text("Material You") }
+                    )
+                    FilterChip(
+                        selected = settings.designSystem == "fluent",
+                        onClick = { onChange(settings.copy(designSystem = "fluent", dynamicColors = false)) },
+                        label = { Text("Microsoft Fluent") }
+                    )
+                }
+                Text(
+                    if (fluent) "Fluent: command bar, panel netral, garis pemisah tipis, dan sudut tegas."
+                    else "Material You: warna dinamis, permukaan berlapis, dan komponen Material 3.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        item {
+            SettingsCard(title = "Tema", fluent = fluent) {
                 Text("Mode tampilan", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "Sistem", "light" to "Terang", "dark" to "Gelap").forEach { (value, label) ->
@@ -566,7 +666,7 @@ private fun SettingsPage(
             }
         }
         item {
-            SettingsCard(title = "Tampilan file") {
+            SettingsCard(title = "Tampilan file", fluent = fluent) {
                 Text("Susunan item", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -601,11 +701,11 @@ private fun SettingsPage(
             }
         }
         item {
-            SettingsCard(title = "Tentang") {
+            SettingsCard(title = "Tentang", fluent = fluent) {
                 Text("IPSW Explorer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("File manager dan pembaca arsip IPSW, ZIP, DMG, serta APFS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Engine: 7-Zip ARM64 + pembaca DMG/APFS native", style = MaterialTheme.typography.bodySmall)
-                Text("UI: Material 3 / Material You", style = MaterialTheme.typography.bodySmall)
+                Text("UI: ${if (fluent) "Microsoft Fluent Design" else "Material 3 / Material You"}", style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
@@ -631,10 +731,15 @@ private fun AccentChip(
 }
 
 @Composable
-private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsCard(title: String, fluent: Boolean, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f))
+        shape = if (fluent) RoundedCornerShape(6.dp) else MaterialTheme.shapes.large,
+        border = if (fluent) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = if (fluent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (fluent) 0.dp else 1.dp)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
