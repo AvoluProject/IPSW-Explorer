@@ -107,7 +107,7 @@ class SevenZip(nativeDir: String) {
                         val directory = fields["Folder"] == "+" ||
                             fields["Attributes"]?.startsWith("D") == true ||
                             fields["Mode"]?.startsWith("d") == true ||
-                            rawPath.endsWith("/") || rawPath.endsWith("\\\\")
+                            rawPath.endsWith("/") || rawPath.endsWith("\\")
                         parsed.add(
                             Item(
                                 name = cleanPath.substringAfterLast('/'),
@@ -188,7 +188,7 @@ class SevenZip(nativeDir: String) {
                     val directory = if (keepPaths) File(dest, zipEntry.name) else dest
                     return@use directory.mkdirs() || directory.isDirectory
                 }
-                val clean = zipEntry.name.replace('\\\\', '/')
+                val clean = zipEntry.name.replace('\\', '/')
                 val candidate = if (keepPaths) File(dest, clean) else File(dest, clean.substringAfterLast('/'))
                 val base = dest.canonicalFile
                 val target = candidate.canonicalFile
