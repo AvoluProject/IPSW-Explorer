@@ -284,7 +284,7 @@ private fun GlassHeader(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GlassDock(
+private fun BoxScope.GlassDock(
     accent: Color,
     main: Color,
     sub: Color,
