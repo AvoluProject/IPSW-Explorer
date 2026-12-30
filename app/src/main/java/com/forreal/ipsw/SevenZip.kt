@@ -194,6 +194,7 @@ class SevenZip(nativeDir: String) {
                 val target = candidate.canonicalFile
                 if (!target.path.startsWith(base.path + File.separator)) return@use false
                 target.parentFile?.mkdirs()
+                output = target
                 var crcMessage: String? = null
                 try {
                     zip.getInputStream(zipEntry).use { input ->
@@ -226,7 +227,6 @@ class SevenZip(nativeDir: String) {
                     target.delete()
                     return@use false
                 }
-                output = target
                 if (crcMessage != null) {
                     lastWarning = "File berhasil dipulihkan dengan CRC yang tidak cocok: ${zipEntry.name}. Periksa file sebelum digunakan."
                 }
@@ -278,6 +278,27 @@ class SevenZip(nativeDir: String) {
             if (log.size > 16) log.removeFirst()
         }
         if (code > 1) {
+            val entries = runCatching { zipCentralDirectory(archive) }.getOrNull().orEmpty()
+            if (entries.isNotEmpty()) {
+                var recovered = 0
+                var skipped = 0
+                entries.forEach { entry ->
+                    if (entry.isDir) {
+                        val folder = File(dest, entry.path).canonicalFile
+                        if (folder.path.startsWith(dest.canonicalPath + File.separator)) {
+                            folder.mkdirs()
+                        }
+                    } else if (extractZipBestEffort(archive, entry.path, dest, true)) {
+                        recovered++
+                    } else {
+                        skipped++
+                    }
+                }
+                if (recovered > 0) {
+                    lastWarning = "Ekstraksi pemulihan ZIP selesai: $recovered file dipulihkan, $skipped file dilewati. Periksa file yang memiliki CRC tidak cocok."
+                    return
+                }
+            }
             val details = log.joinToString("\\n").takeLast(1800)
             error("Ekstraksi arsip tidak lengkap (7-Zip $code).\\n\\n$details")
         }
