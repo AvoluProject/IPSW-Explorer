@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
         collectPreviousSystemExit()
         recordStartupStage("onCreate entered")
         zip = SevenZip(applicationInfo.nativeLibraryDir)
-        p = Palette(this)
+        p = Palette(this, explorerSettings)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) {
@@ -281,6 +281,7 @@ class MainActivity : ComponentActivity() {
 
     private fun updateExplorerSettings(value: ExplorerSettings) {
         explorerSettings = value
+        p = Palette(this, value)
         getSharedPreferences("explorer_settings", MODE_PRIVATE).edit()
             .putString("theme_mode", value.themeMode)
             .putBoolean("dynamic_colors", value.dynamicColors)
