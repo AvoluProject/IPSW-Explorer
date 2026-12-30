@@ -168,7 +168,7 @@ fun IPSWExplorerGlassScreen(
                             if (selected.isNotEmpty()) {
                                 GlassCheck(chosen, accent, dark) { onToggle(item) }
                             } else {
-                                GlassMiniAction("···", main, surface, stroke) { onMenu(item) }
+                                GlassMiniAction("···", main, surface, stroke, onClick = { onMenu(item) })
                             }
                         }
                     }
