@@ -112,7 +112,6 @@ class MainActivity : ComponentActivity() {
                         android.app.ApplicationExitInfo.REASON_LOW_MEMORY,
                         android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
                         android.app.ApplicationExitInfo.REASON_SIGNALED,
-                        android.app.ApplicationExitInfo.REASON_UNCAUGHT_EXCEPTION
                     )
                 }
                 .take(4)
@@ -125,7 +124,6 @@ class MainActivity : ComponentActivity() {
                         android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Dihentikan karena memori rendah"
                         android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Inisialisasi gagal"
                         android.app.ApplicationExitInfo.REASON_SIGNALED -> "Process dihentikan oleh signal"
-                        android.app.ApplicationExitInfo.REASON_UNCAUGHT_EXCEPTION -> "Uncaught exception"
                         else -> "Unknown"
                     }
                     val trace = runCatching {
