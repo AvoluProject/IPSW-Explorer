@@ -881,17 +881,38 @@ class MainActivity : ComponentActivity() {
                 out
             }) { if (isArchive) open(it) else if (!preview(it)) view(it) }
         } else {
-            val dest = File(work, Integer.toHexString("${a.path}|${item.path}".hashCode()))
+            val cacheIdentity = "${a.absolutePath}|${item.path}"
+            val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(cacheIdentity.toByteArray(Charsets.UTF_8))
+                .take(12)
+                .joinToString("") { "%02x".format(it) }
+            val dest = File(work, "entry-$cacheKey")
             val out = File(dest, item.name)
+            val metadata = File(work, "entry-$cacheKey.extract-meta")
             task({
-                if (!out.exists() || out.length() != item.size) zip.extract(a, item.path, dest, false)
-                out
-            }) {
-                zip.lastWarning?.let {
+                val sourceStamp = "${a.length()}|${a.lastModified()}|${item.size}|${item.path}"
+                val stored = runCatching { metadata.readLines() }.getOrNull()
+                val cachedWarning = stored?.drop(1)?.joinToString("\n")?.takeIf { it.isNotBlank() }
+                val cacheValid = out.isFile && out.length() == item.size &&
+                    stored?.firstOrNull() == sourceStamp
+
+                if (!cacheValid) {
+                    dest.deleteRecursively()
+                    metadata.delete()
+                    check(dest.mkdirs() || dest.isDirectory) { "Folder cache ekstraksi gagal dibuat." }
+                    zip.extract(a, item.path, dest, false)
+                    metadata.writeText(sourceStamp + "\n" + zip.lastWarning.orEmpty())
+                }
+
+                val warning = if (cacheValid) cachedWarning else zip.lastWarning
+                out to warning
+            }) { result ->
+                val (extractedFile, warning) = result
+                warning?.let {
                     recordStartupStage("ZIP recovery warning: $it")
                     toast(it)
                 }
-                if (isArchive) open(it) else if (!preview(it)) view(it)
+                if (isArchive) open(extractedFile) else if (!preview(extractedFile)) view(extractedFile)
             }
         }
     }
