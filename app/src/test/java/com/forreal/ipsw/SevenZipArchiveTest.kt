@@ -60,7 +60,7 @@ class SevenZipArchiveTest {
             val payload = ByteArray(96 * 1024) { index -> ((index * 31) % 251).toByte() }
             val archive = createArchive(directory, payload)
             val damagedDirectory = archive.readBytes()
-            val centralOffset = damagedDirectory.indices.firstOrNull { index ->
+            val centralOffset = damagedDirectory.indices.lastOrNull { index ->
                 index + 4 <= damagedDirectory.size &&
                     damagedDirectory[index] == 0x50.toByte() &&
                     damagedDirectory[index + 1] == 0x4b.toByte() &&
