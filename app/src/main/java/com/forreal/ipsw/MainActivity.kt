@@ -274,7 +274,8 @@ class MainActivity : ComponentActivity() {
             gridView = prefs.getBoolean("grid_view", false),
             compactRows = prefs.getBoolean("compact_rows", false),
             showHidden = prefs.getBoolean("show_hidden", false),
-            showFileSizes = prefs.getBoolean("show_file_sizes", true)
+            showFileSizes = prefs.getBoolean("show_file_sizes", true),
+            designSystem = prefs.getString("design_system", "material") ?: "material"
         )
     }
 
@@ -288,6 +289,7 @@ class MainActivity : ComponentActivity() {
             .putBoolean("compact_rows", value.compactRows)
             .putBoolean("show_hidden", value.showHidden)
             .putBoolean("show_file_sizes", value.showFileSizes)
+            .putString("design_system", value.designSystem)
             .apply()
         val dark = when (value.themeMode) {
             "light" -> false
