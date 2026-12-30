@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var uiSelected by mutableStateOf<Set<String>>(emptySet())
     private var uiBusy by mutableStateOf(false)
     private var uiProgress by mutableStateOf<String?>(null)
+    private var explorerSettings by mutableStateOf(ExplorerSettings())
     private val openable = setOf("ipsw", "zip", "dmg", "apfs", "hfs", "hfsx", "img", "ipa", "apk", "jar", "7z", "tar", "gz", "xz", "bz2", "rar", "iso", "cpio", "deb")
 
     private val diagnosticsDir get() = File(filesDir, "diagnostics")
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        explorerSettings = readExplorerSettings()
         installCrashDiagnostics()
         collectPreviousSystemExit()
         recordStartupStage("onCreate entered")
@@ -203,7 +205,7 @@ class MainActivity : ComponentActivity() {
         val compose = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                IPSWExplorerGlassScreen(
+                IPSWExplorerMaterialScreen(
                     title = uiTitle,
                     path = uiPath,
                     query = uiQuery,
@@ -211,6 +213,8 @@ class MainActivity : ComponentActivity() {
                     selected = uiSelected,
                     busy = uiBusy,
                     progress = uiProgress,
+                    settings = explorerSettings,
+                    onSettingsChange = { updateExplorerSettings(it) },
                     onQuery = { value ->
                         if (search.text.toString() != value) search.setText(value)
                     },
@@ -242,7 +246,13 @@ class MainActivity : ComponentActivity() {
                     onCancel = {
                         zip.process?.destroy()
                         uiProgress = "Membatalkan…"
-                    }
+                    },
+                    onBookmarks = { bookmarks() },
+                    onStorage = { storage() },
+                    onUpdates = { checkForUpdates() },
+                    onDiagnostics = { showDiagnostics() },
+                    onRefresh = { if (!busy) show() },
+                    onClearCache = { if (!busy) clearCache() }
                 )
             }
         }
@@ -253,6 +263,42 @@ class MainActivity : ComponentActivity() {
         recordStartupStage("permission flow requested")
         go(Loc(null, root.path))
         recordStartupStage("initial storage view rendered")
+    }
+
+    private fun readExplorerSettings(): ExplorerSettings {
+        val prefs = getSharedPreferences("explorer_settings", MODE_PRIVATE)
+        return ExplorerSettings(
+            themeMode = prefs.getString("theme_mode", "system") ?: "system",
+            dynamicColors = prefs.getBoolean("dynamic_colors", Build.VERSION.SDK_INT >= 31),
+            accent = prefs.getString("accent", "blue") ?: "blue",
+            gridView = prefs.getBoolean("grid_view", false),
+            compactRows = prefs.getBoolean("compact_rows", false),
+            showHidden = prefs.getBoolean("show_hidden", false),
+            showFileSizes = prefs.getBoolean("show_file_sizes", true)
+        )
+    }
+
+    private fun updateExplorerSettings(value: ExplorerSettings) {
+        explorerSettings = value
+        getSharedPreferences("explorer_settings", MODE_PRIVATE).edit()
+            .putString("theme_mode", value.themeMode)
+            .putBoolean("dynamic_colors", value.dynamicColors)
+            .putString("accent", value.accent)
+            .putBoolean("grid_view", value.gridView)
+            .putBoolean("compact_rows", value.compactRows)
+            .putBoolean("show_hidden", value.showHidden)
+            .putBoolean("show_file_sizes", value.showFileSizes)
+            .apply()
+        val dark = when (value.themeMode) {
+            "light" -> false
+            "dark" -> true
+            else -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            if (!dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        render()
     }
 
     private fun res(n: String) = resources.getIdentifier("ic_$n", "drawable", packageName)
@@ -804,7 +850,7 @@ class MainActivity : ComponentActivity() {
 
     private fun render() {
         val q = search.text.toString()
-        shown = all.filter { it.name.contains(q, true) }
+        shown = all.filter { (explorerSettings.showHidden || !it.name.startsWith(".")) && it.name.contains(q, true) }
         uiQuery = q
         uiItems = shown
         uiSelected = selected.toSet()
@@ -855,6 +901,7 @@ class MainActivity : ComponentActivity() {
         }
     }) { listing ->
         cache[file.path] = listing.entries
+        zip.lastWarning?.let { toast(it) }
         if (listing.apfs != null) {
             apfsIndexes[file.path] = listing.apfs
             val encrypted = listing.apfs.volumes.count { it.encrypted }
