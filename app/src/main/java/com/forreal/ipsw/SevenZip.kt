@@ -196,6 +196,7 @@ class SevenZip(nativeDir: String) {
                 target.parentFile?.mkdirs()
                 output = target
                 var crcMessage: String? = null
+                val computedCrc = java.util.zip.CRC32()
                 try {
                     zip.getInputStream(zipEntry).use { input ->
                         target.outputStream().buffered().use { outputStream ->
@@ -211,7 +212,10 @@ class SevenZip(nativeDir: String) {
                                     throw error
                                 }
                                 if (count < 0) break
-                                if (count > 0) outputStream.write(buffer, 0, count)
+                                if (count > 0) {
+                                    outputStream.write(buffer, 0, count)
+                                    computedCrc.update(buffer, 0, count)
+                                }
                             }
                         }
                     }
@@ -227,8 +231,9 @@ class SevenZip(nativeDir: String) {
                     target.delete()
                     return@use false
                 }
-                if (crcMessage != null) {
-                    lastWarning = "File berhasil dipulihkan dengan CRC yang tidak cocok: ${zipEntry.name}. Periksa file sebelum digunakan."
+                val crcMismatch = zipEntry.crc >= 0L && computedCrc.value != zipEntry.crc
+                if (crcMessage != null || crcMismatch) {
+                    lastWarning = "File berhasil dipulihkan, tetapi CRC tidak cocok: ${zipEntry.name}. Periksa file sebelum digunakan."
                 }
                 true
             }
