@@ -147,7 +147,8 @@ jobs:
 
             - Android APK, debug-signed for testing
             - SHA-256 checksum included
-            - Startup-safe translucent Liquid Glass UI with hardware-independent surfaces
+            - Material 3 / Material You file manager with persistent theme, palette and layout settings
+            - ZIP central-directory fallback, CRC recovery attempts, and safe archive path handling
             - Internal crash diagnostics and Android process-exit/ANR/native-crash history
             - Native read-only DMG/APFS reader for unencrypted volumes
             - Built with Java 17, Gradle 9.9.3, Rust stable and Android NDK r27c
