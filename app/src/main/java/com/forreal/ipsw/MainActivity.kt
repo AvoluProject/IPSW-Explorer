@@ -886,13 +886,17 @@ class MainActivity : ComponentActivity() {
             task({
                 if (!out.exists() || out.length() != item.size) zip.extract(a, item.path, dest, false)
                 out
-            }) { if (isArchive) open(it) else if (!preview(it)) view(it) }
+            }) {
+                zip.lastWarning?.let { toast(it) }
+                if (isArchive) open(it) else if (!preview(it)) view(it)
+            }
         }
     }
 
     private data class ArchiveListing(val entries: List<Item>, val apfs: ApfsIndex? = null)
 
     private fun open(file: File) = task({
+        zip.clearWarning()
         if (file.extension.equals("dmg", ignoreCase = true)) {
             val native = ApfsNative.listDmg(file, apfsCacheDir)
             if (native != null) ArchiveListing(native.entries, native) else ArchiveListing(zip.list(file))
